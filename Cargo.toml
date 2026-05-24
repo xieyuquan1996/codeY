@@ -4,6 +4,7 @@ members = [
     "core/plan-ir",
     "core/plan-compiler",
     "core/runtime",
+    "core/agent",
 ]
 
 [workspace.package]

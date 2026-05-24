@@ -1,0 +1,23 @@
+[package]
+name = "codey-agent"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+codey-plan-ir = { path = "../plan-ir" }
+codey-plan-compiler = { path = "../plan-compiler" }
+codey-runtime = { path = "../runtime" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true }
+reqwest = { workspace = true }
+async-trait = { workspace = true }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+wiremock = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
