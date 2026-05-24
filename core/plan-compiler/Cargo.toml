@@ -1,0 +1,18 @@
+[package]
+name = "codey-plan-compiler"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+codey-plan-ir = { path = "../plan-ir" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+indexmap.workspace = true
+petgraph.workspace = true
+jsonpath_lib.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
