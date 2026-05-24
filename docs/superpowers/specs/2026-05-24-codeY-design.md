@@ -242,13 +242,17 @@ struct Node {
 
 ### 5.4 Rollout / Resume
 
+> Plan 6 已落地：runtime 提供 `RolloutEvent`、`RolloutWriter`、`FileRolloutWriter`、`execute_with_rollout`、`resume_from_rollout`，Session 可用 `with_rollout` 透传 rollout sink。
+
 - 参考 Codex `rollout.rs`：每个 plan 执行写一份 `rollout.jsonl`
 - 包含：plan 原文 + 每节点 input/output + 时间戳 + 缓存命中标记 + 工具版本
 - Resume 协议：
   1. 加载 rollout 文件，反序列化 plan
   2. 重新编译 plan（用当前 tool registry）；如果 schema 不兼容，标记为 "stale" 并询问用户
-  3. 对每个已完成节点：用 5.2 的 cache key 重新计算 → 与 rollout 中的 hash 比对；一致则视为 cache 命中，跳过；不一致则视为 stale 并重跑下游
+  3. 对每个已完成节点：用 5.2 的 cache key 重新计算 → 与 rollout 中的 hash 比对；一致则视为 cache 命中，跳过；不一致则视为 stale
   4. 从断点（第一个未完成节点）继续执行
+
+Plan 6 v1 简化：任一已完成节点 stale 时，整体 plan 重跑；精确下游传播留到后续版本。
 
 ---
 

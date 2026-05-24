@@ -83,6 +83,47 @@ let output = execute(&compiled, registry, cache).await?;
 
 Any SQL client can inspect `cache_v1`, which is useful for debugging cache key collisions.
 
+### Rollout / Resume
+
+Use `execute_with_rollout` with `FileRolloutWriter` to write one JSONL rollout event stream per plan execution:
+
+```rust
+use std::sync::Arc;
+
+use codey_runtime::{FileRolloutWriter, InMemoryCache, execute_with_rollout};
+
+# async fn run(
+#     compiled: codey_plan_compiler::CompiledPlan,
+#     registry: Arc<codey_runtime::ToolRegistry>,
+# ) -> Result<(), Box<dyn std::error::Error>> {
+let cache = Arc::new(InMemoryCache::new());
+let rollout = Arc::new(FileRolloutWriter::create("./rollout.jsonl").await?);
+let output = execute_with_rollout(&compiled, registry, cache, rollout).await?;
+# let _ = output;
+# Ok(())
+# }
+```
+
+Resume reads a prior rollout, recompiles the embedded plan against the current registry, verifies completed node cache keys, and skips completed nodes when keys still match:
+
+```rust
+use std::sync::Arc;
+
+use codey_runtime::{FileRolloutWriter, InMemoryCache, resume_from_rollout};
+
+# async fn run(
+#     registry: Arc<codey_runtime::ToolRegistry>,
+# ) -> Result<(), Box<dyn std::error::Error>> {
+let cache = Arc::new(InMemoryCache::new());
+let new_rollout = Arc::new(FileRolloutWriter::create("./resume.jsonl").await?);
+let output = resume_from_rollout("./rollout.jsonl", registry, cache, new_rollout).await?;
+# let _ = output;
+# Ok(())
+# }
+```
+
+Rollout/resume v1 deliberately uses a conservative stale strategy: if any completed node's recomputed cache key differs from the saved key, the whole plan re-executes.
+
 ## Agent Loop
 
 `codey-agent` runs a multi-turn Claude session. Claude emits a Plan through strict `submit_plan` tool use, the runtime compiles and executes it, and `Session` sends the result or reflux error back as a `tool_result`.
