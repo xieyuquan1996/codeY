@@ -1,10 +1,10 @@
 use serde_json::Value as JsonValue;
 
 /// Resolve a simple JSONPath against a JSON Schema fragment and return the
-/// JSON Schema `type` keyword at that location.
+/// JSON Schema subtree at that location.
 ///
 /// Supported subset: `$`, `$.field`, `$.field.sub`, `$.field[*]`.
-pub fn resolve_path_type(schema: &JsonValue, path: &str) -> Result<String, String> {
+pub fn resolve_path_schema<'a>(schema: &'a JsonValue, path: &str) -> Result<&'a JsonValue, String> {
     let segments = parse_path(path)?;
     let mut cur = schema;
     for seg in segments {
@@ -26,6 +26,15 @@ pub fn resolve_path_type(schema: &JsonValue, path: &str) -> Result<String, Strin
             }
         }
     }
+    Ok(cur)
+}
+
+/// Resolve a simple JSONPath against a JSON Schema fragment and return the
+/// JSON Schema `type` keyword at that location.
+///
+/// Supported subset: `$`, `$.field`, `$.field.sub`, `$.field[*]`.
+pub fn resolve_path_type(schema: &JsonValue, path: &str) -> Result<String, String> {
+    let cur = resolve_path_schema(schema, path)?;
     let t = cur
         .get("type")
         .and_then(|v| v.as_str())
