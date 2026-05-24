@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use codey_plan_compiler::compile;
 use codey_runtime::builtins::register_builtins;
-use codey_runtime::{InMemoryCache, RuntimeConfig, ToolRegistry, execute};
+use codey_runtime::{InMemoryCache, ToolRegistry, execute};
 
 # async fn run(
 #     plan: codey_plan_ir::Plan,
@@ -23,12 +23,12 @@ use codey_runtime::{InMemoryCache, RuntimeConfig, ToolRegistry, execute};
 # ) -> Result<(), Box<dyn std::error::Error>> {
 let allowed_roots = Arc::new(vec![workspace]);
 let mut registry = ToolRegistry::new();
-register_builtins(&mut registry, allowed_roots.clone());
+register_builtins(&mut registry, allowed_roots);
 
 let compiled = compile(&plan, &registry)?;
 let registry = Arc::new(registry);
 let cache = Arc::new(InMemoryCache::new());
-let output = execute(&compiled, registry, cache, &RuntimeConfig { allowed_roots }).await?;
+let output = execute(&compiled, registry, cache).await?;
 # let _ = output;
 # Ok(())
 # }

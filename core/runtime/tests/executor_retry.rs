@@ -5,7 +5,6 @@ use async_trait::async_trait;
 use codey_plan_compiler::compile;
 use codey_plan_ir::Plan;
 use codey_runtime::cache::InMemoryCache;
-use codey_runtime::config::RuntimeConfig;
 use codey_runtime::executor::execute;
 use codey_runtime::{ExecError, Tool, ToolError, ToolRegistry};
 use serde_json::{Value as JsonValue, json};
@@ -74,12 +73,6 @@ fn plan(on_error: JsonValue) -> Plan {
     .unwrap()
 }
 
-fn cfg() -> RuntimeConfig {
-    RuntimeConfig {
-        allowed_roots: Arc::new(vec![]),
-    }
-}
-
 #[tokio::test]
 async fn retry_policy_succeeds_after_transient_failure() {
     let mut registry = ToolRegistry::new();
@@ -88,7 +81,7 @@ async fn retry_policy_succeeds_after_transient_failure() {
     let registry = Arc::new(registry);
     let cache = Arc::new(InMemoryCache::new());
 
-    let output = execute(&compiled, registry, cache, &cfg()).await.unwrap();
+    let output = execute(&compiled, registry, cache).await.unwrap();
 
     assert_eq!(output, json!(true));
 }
@@ -101,9 +94,7 @@ async fn retry_policy_reports_retries_exhausted() {
     let registry = Arc::new(registry);
     let cache = Arc::new(InMemoryCache::new());
 
-    let err = execute(&compiled, registry, cache, &cfg())
-        .await
-        .unwrap_err();
+    let err = execute(&compiled, registry, cache).await.unwrap_err();
 
     assert!(matches!(
         err,
@@ -123,9 +114,7 @@ async fn skip_policy_is_explicitly_unsupported() {
     let registry = Arc::new(registry);
     let cache = Arc::new(InMemoryCache::new());
 
-    let err = execute(&compiled, registry, cache, &cfg())
-        .await
-        .unwrap_err();
+    let err = execute(&compiled, registry, cache).await.unwrap_err();
 
     assert!(matches!(
         err,

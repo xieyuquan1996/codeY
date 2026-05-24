@@ -8,7 +8,6 @@ use serde_json::{Map, Value as JsonValue};
 use tokio::task::JoinSet;
 
 use crate::cache::{Cache, CacheEntry, cache_key};
-use crate::config::RuntimeConfig;
 use crate::error::ExecError;
 use crate::eval::{EvalScope, eval};
 use crate::tool::{Tool, ToolRegistry};
@@ -17,7 +16,6 @@ pub async fn execute(
     compiled: &CompiledPlan,
     registry: Arc<ToolRegistry>,
     cache: Arc<dyn Cache + Send + Sync>,
-    _cfg: &RuntimeConfig,
 ) -> Result<JsonValue, ExecError> {
     let nodes: HashMap<String, Node> = compiled
         .plan
