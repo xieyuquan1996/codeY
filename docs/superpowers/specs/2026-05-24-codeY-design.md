@@ -105,15 +105,16 @@ struct Node {
 }
 ```
 
-### 4.2 Binding 五原语（唯一允许的依赖表达）
+### 4.2 Binding 六原语（唯一允许的依赖表达）
 
 | 原语 | 形态 | 语义 |
 |---|---|---|
 | `lit` | `{lit: <json>}` | 字面量 |
-| `ref` | `{ref: {node, path}}` | 引用某节点输出的 JSONPath 子树（**唯一建立依赖边的方式**） |
+| `ref` | `{ref: {node, path}}` | 引用某节点输出的 JSONPath 子树（**唯一建立 DAG 依赖边的方式**） |
+| `local` | `{local: {name, path}}` | 引用由 `map.as`（未来 `let`/`reduce`）引入的作用域局部变量；**不建立 DAG 边** |
 | `coalesce` | `{coalesce: [B1, B2, ...]}` | 从左到右取第一个成功（fallback 链） |
 | `when` | `{when: {cond, then, else?}}` | 条件分支（条件 must 是 boolean Binding） |
-| `map` | `{map: {over, as, do}}` | 对 collection 做 fan-out 并行 |
+| `map` | `{map: {over, as, do}}` | 对 collection 做 fan-out 并行；`as` 在 `do` 子树内引入 `local` |
 
 **故意不要的**：
 - 循环 / 递归（用 re-plan 替代）
@@ -131,8 +132,12 @@ struct Node {
 4. 所有 `inputs` 字段类型匹配目标 tool 的 `input_schema`
 5. `when.cond` 的类型必须是 boolean
 6. `map.over` 必须是 array 类型
+7. `local.name` 必须在词法作用域中可见（由外层 `map.as` 引入；嵌套同名 `as` 内层遮蔽外层）
+8. `local.path` 在 `map.over` 的元素类型上可解析
 
 任一失败 → 不执行，把错误回灌给 Claude 让它重发 plan。
+
+**作用域规则**：`map.as` 只在 `map.do` 子树内有效，不在 `map.over` 中可见（`over` 的求值发生在迭代之前）。`plan.output` 处于全局作用域，因此其内部不能出现 `local`。
 
 ### 4.4 JSON 序列化示例（真实任务）
 
@@ -162,6 +167,32 @@ struct Node {
 ```
 
 `readme` 和 `pkg` 静态可证无依赖 → DAG Runtime 并行执行；`blob` 拓扑等待两者。
+
+**map + local 示例**（对一组路径并行读文件，再把每份内容包成 `{path, content}`）：
+
+```json
+{
+  "version": "1.0",
+  "nodes": [
+    { "id": "list", "tool": "fs.glob",
+      "inputs": { "pattern": { "lit": "src/**/*.rs" } } },
+    { "id": "wrap", "tool": "json.object",
+      "inputs": {
+        "items": { "map": {
+          "over": { "ref": { "node": "list", "path": "$.paths" } },
+          "as": "p",
+          "do": { "lit": {
+            "path":    { "local": { "name": "p", "path": "$" } },
+            "content": { "local": { "name": "p", "path": "$" } }
+          } }
+        } }
+      } }
+  ],
+  "output": { "ref": { "node": "wrap", "path": "$.items" } }
+}
+```
+
+`local.name = "p"` 指向当前迭代项；`local` 不产生新的 DAG 边——map 整体只依赖 `list`，runtime 在迭代时把 `p` 压入帧栈即可。
 
 注：此例中所有节点都是 v1 builtin tool（fs / text），不涉及"LLM 作为 tool 被调用"——v1 内**只在 L3 的 agent loop 里**调用 Claude，Plan 内部不会再嵌套 LLM 调用。这是有意的简化（避免无界 LLM 调用嵌套和成本失控）；如果某个节点需要 LLM 处理，模型应该在下一回合发 plan 而不是把 LLM 调用放进当前 plan。
 
