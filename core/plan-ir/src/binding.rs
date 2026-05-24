@@ -12,4 +12,5 @@ pub struct RefTarget {
 pub enum Binding {
     Lit { lit: JsonValue },
     Ref { r#ref: RefTarget },
+    Coalesce { coalesce: Vec<Binding> },
 }
