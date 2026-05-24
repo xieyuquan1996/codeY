@@ -10,12 +10,68 @@ use tokio::task::JoinSet;
 use crate::cache::{Cache, CacheEntry, cache_key};
 use crate::error::ExecError;
 use crate::eval::{EvalScope, eval};
+use crate::rollout::{NullRolloutWriter, RolloutEvent, RolloutWriter};
 use crate::tool::{Tool, ToolRegistry};
 
 pub async fn execute(
     compiled: &CompiledPlan,
     registry: Arc<ToolRegistry>,
     cache: Arc<dyn Cache + Send + Sync>,
+) -> Result<JsonValue, ExecError> {
+    execute_with_rollout(compiled, registry, cache, Arc::new(NullRolloutWriter)).await
+}
+
+pub async fn execute_with_rollout(
+    compiled: &CompiledPlan,
+    registry: Arc<ToolRegistry>,
+    cache: Arc<dyn Cache + Send + Sync>,
+    rollout: Arc<dyn RolloutWriter>,
+) -> Result<JsonValue, ExecError> {
+    execute_with_rollout_prefilled(compiled, registry, cache, rollout, HashMap::new()).await
+}
+
+pub(crate) async fn execute_with_rollout_prefilled(
+    compiled: &CompiledPlan,
+    registry: Arc<ToolRegistry>,
+    cache: Arc<dyn Cache + Send + Sync>,
+    rollout: Arc<dyn RolloutWriter>,
+    prefilled: HashMap<String, JsonValue>,
+) -> Result<JsonValue, ExecError> {
+    rollout
+        .write(RolloutEvent::PlanStarted {
+            plan: compiled.plan.clone(),
+            started_at_unix_ms: now_unix_ms(),
+        })
+        .await;
+
+    match execute_internal(compiled, registry, cache, rollout.clone(), prefilled).await {
+        Ok(output) => {
+            rollout
+                .write(RolloutEvent::PlanCompleted {
+                    output: output.clone(),
+                    completed_at_unix_ms: now_unix_ms(),
+                })
+                .await;
+            Ok(output)
+        }
+        Err(source) => {
+            rollout
+                .write(RolloutEvent::PlanFailed {
+                    error: format!("{source:#}"),
+                    failed_at_unix_ms: now_unix_ms(),
+                })
+                .await;
+            Err(source)
+        }
+    }
+}
+
+pub(crate) async fn execute_internal(
+    compiled: &CompiledPlan,
+    registry: Arc<ToolRegistry>,
+    cache: Arc<dyn Cache + Send + Sync>,
+    rollout: Arc<dyn RolloutWriter>,
+    prefilled: HashMap<String, JsonValue>,
 ) -> Result<JsonValue, ExecError> {
     let nodes: HashMap<String, Node> = compiled
         .plan
@@ -24,19 +80,25 @@ pub async fn execute(
         .cloned()
         .map(|node| (node.id.clone(), node))
         .collect();
-    let mut node_outputs = HashMap::new();
+    let mut node_outputs = prefilled;
 
     for level in &compiled.levels {
         let mut set = JoinSet::new();
         for node_id in level {
+            if node_outputs.contains_key(node_id) {
+                continue;
+            }
             let node = nodes
                 .get(node_id)
                 .cloned()
                 .ok_or_else(|| ExecError::UnknownNode(node_id.clone()))?;
             let registry = registry.clone();
             let cache = cache.clone();
+            let rollout = rollout.clone();
             let visible_outputs = node_outputs.clone();
-            set.spawn(async move { execute_node(node, registry, cache, visible_outputs).await });
+            set.spawn(async move {
+                execute_node(node, registry, cache, rollout, visible_outputs).await
+            });
         }
 
         let mut level_results = Vec::with_capacity(level.len());
@@ -78,16 +140,44 @@ async fn execute_node(
     node: Node,
     registry: Arc<ToolRegistry>,
     cache: Arc<dyn Cache + Send + Sync>,
+    rollout: Arc<dyn RolloutWriter>,
     node_outputs: HashMap<String, JsonValue>,
 ) -> Result<(String, JsonValue), ExecError> {
-    let inputs = eval_inputs(&node, &node_outputs)?;
+    let inputs = match eval_inputs(&node, &node_outputs) {
+        Ok(inputs) => inputs,
+        Err(source) => {
+            write_node_failed(rollout.as_ref(), &node.id, &source).await;
+            return Err(source);
+        }
+    };
     let tool_id = node.tool.as_str().to_string();
-    let tool = registry
-        .get(&tool_id)
-        .ok_or_else(|| ExecError::UnknownTool(tool_id.clone()))?;
+    let tool = match registry.get(&tool_id) {
+        Some(tool) => tool,
+        None => {
+            let source = ExecError::UnknownTool(tool_id.clone());
+            rollout
+                .write(RolloutEvent::NodeStarted {
+                    node_id: node.id.clone(),
+                    inputs,
+                    cache_key: None,
+                    started_at_unix_ms: now_unix_ms(),
+                })
+                .await;
+            write_node_failed(rollout.as_ref(), &node.id, &source).await;
+            return Err(source);
+        }
+    };
 
     let use_cache = tool.is_pure() && node.cache != CachePolicy::None;
     let key = use_cache.then(|| cache_key(&tool_id, tool.version(), &inputs));
+    rollout
+        .write(RolloutEvent::NodeStarted {
+            node_id: node.id.clone(),
+            inputs: inputs.clone(),
+            cache_key: key.clone(),
+            started_at_unix_ms: now_unix_ms(),
+        })
+        .await;
     if let Some(key) = &key {
         if let Some(entry) = cache.get(key).await {
             let expired = match tool.cache_ttl_secs() {
@@ -95,15 +185,40 @@ async fn execute_node(
                 Some(ttl) => now_unix_ms() > entry.created_at_unix_ms + (ttl as i64) * 1000,
             };
             if !expired {
-                validate_output_schema(&node.id, &entry.output, tool.output_schema())?;
+                if let Err(source) =
+                    validate_output_schema(&node.id, &entry.output, tool.output_schema())
+                {
+                    write_node_failed(rollout.as_ref(), &node.id, &source).await;
+                    return Err(source);
+                }
+                rollout
+                    .write(RolloutEvent::NodeCompleted {
+                        node_id: node.id.clone(),
+                        output: entry.output.clone(),
+                        tool_version: tool.version().to_string(),
+                        exec_ms: 0,
+                        cache_hit: true,
+                        completed_at_unix_ms: now_unix_ms(),
+                    })
+                    .await;
                 return Ok((node.id, entry.output));
             }
         }
     }
 
     let started = Instant::now();
-    let output = invoke_with_policy(&node.id, tool.clone(), &inputs, &node.on_error).await?;
-    validate_output_schema(&node.id, &output, tool.output_schema())?;
+    let output = match invoke_with_policy(&node.id, tool.clone(), &inputs, &node.on_error).await {
+        Ok(output) => output,
+        Err(source) => {
+            write_node_failed(rollout.as_ref(), &node.id, &source).await;
+            return Err(source);
+        }
+    };
+    if let Err(source) = validate_output_schema(&node.id, &output, tool.output_schema()) {
+        write_node_failed(rollout.as_ref(), &node.id, &source).await;
+        return Err(source);
+    }
+    let exec_ms = started.elapsed().as_millis() as u64;
 
     if let Some(key) = key {
         cache
@@ -112,14 +227,35 @@ async fn execute_node(
                 CacheEntry {
                     output: output.clone(),
                     tool_version: tool.version().to_string(),
-                    exec_ms: started.elapsed().as_millis() as u64,
+                    exec_ms,
                     created_at_unix_ms: now_unix_ms(),
                 },
             )
             .await;
     }
 
+    rollout
+        .write(RolloutEvent::NodeCompleted {
+            node_id: node.id.clone(),
+            output: output.clone(),
+            tool_version: tool.version().to_string(),
+            exec_ms,
+            cache_hit: false,
+            completed_at_unix_ms: now_unix_ms(),
+        })
+        .await;
+
     Ok((node.id, output))
+}
+
+async fn write_node_failed(rollout: &dyn RolloutWriter, node_id: &str, source: &ExecError) {
+    rollout
+        .write(RolloutEvent::NodeFailed {
+            node_id: node_id.to_string(),
+            error: format!("{source:#}"),
+            failed_at_unix_ms: now_unix_ms(),
+        })
+        .await;
 }
 
 fn now_unix_ms() -> i64 {
