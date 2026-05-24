@@ -15,6 +15,7 @@ pub struct CacheEntry {
     pub output: JsonValue,
     pub tool_version: String,
     pub exec_ms: u64,
+    pub created_at_unix_ms: i64,
 }
 
 #[derive(Default)]

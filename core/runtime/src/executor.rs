@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use codey_plan_compiler::CompiledPlan;
 use codey_plan_ir::{CachePolicy, ErrorPolicy, Node};
@@ -90,6 +90,10 @@ async fn execute_node(
                     output: output.clone(),
                     tool_version: tool.version().to_string(),
                     exec_ms: started.elapsed().as_millis() as u64,
+                    created_at_unix_ms: SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|duration| duration.as_millis() as i64)
+                        .unwrap_or(0),
                 },
             )
             .await;

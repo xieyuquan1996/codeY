@@ -8,6 +8,7 @@ async fn memory_cache_put_then_get() {
         output: json!({ "text": "hello" }),
         tool_version: "0.1.0".into(),
         exec_ms: 7,
+        created_at_unix_ms: 0,
     };
 
     cache.put("k".into(), entry.clone()).await;
