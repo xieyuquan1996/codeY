@@ -2,7 +2,6 @@
 resolver = "2"
 members = [
     "core/plan-ir",
-    "core/plan-compiler",
 ]
 
 [workspace.package]
