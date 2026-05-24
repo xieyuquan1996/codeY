@@ -34,6 +34,8 @@ let output = execute(&compiled, registry, cache).await?;
 # }
 ```
 
+Builtins include local filesystem tools, `text.concat`, and `http.get`; `http.get` caches UTF-8 text responses for 300 seconds by default.
+
 ### Persistent cache
 
 Swap `InMemoryCache` for `SqliteCache::new(path)` to persist cache hits across process restarts:
@@ -55,6 +57,16 @@ let output = execute(&compiled, registry, cache).await?;
 ```
 
 Any SQL client can inspect `cache_v1`, which is useful for debugging cache key collisions.
+
+## Claude API Client
+
+`codey-agent` contains a minimal Claude Messages API client using `reqwest`. It reads `ANTHROPIC_API_KEY` from the environment and posts to the complete Messages endpoint.
+
+Manual smoke test:
+
+```
+ANTHROPIC_API_KEY=... cargo run -p codey-agent --example single_turn_demo
+```
 
 ## Build
 

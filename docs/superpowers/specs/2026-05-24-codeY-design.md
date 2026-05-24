@@ -231,7 +231,7 @@ struct Node {
   - `tool_version`：tool 实现的语义版本字符串；tool 自身升级即 cache 自动失效
   - `canonical_json`：JCS（RFC 8785）规范化序列化，避免同义 JSON 不同 hash
 - Value：`{output: JsonValue, exec_ms, tool_version, created_at}`
-- TTL：Plan 4 推后；默认无限，未来按 tool 元数据 `cache_ttl_secs` 字段声明（e.g. `http.get` 默认 300s）
+- TTL：Plan 4a 已落地；默认无限，tool 可用 `cache_ttl_secs` 声明过期时间（e.g. `http.get` 默认 300s）。Runtime 在命中 cache 后检查 `created_at + ttl`，过期则视为 miss 并重新执行。
 - 不缓存的 tool 由**工具自身声明** `purity = impure`（在 Tool trait 上）；runtime 强制不查 cache、不写 cache。`shell.run` / `fs.write` / `git.commit` 全部声明为 impure
 
 ### 5.3 沙箱
@@ -255,6 +255,8 @@ struct Node {
 ## 6. Agent Loop 规范（L3）
 
 ### 6.1 单回合协议
+
+> Plan 4a 范围：仅落地基础 Claude Messages API client（无 streaming / prompt caching / extended thinking）与手动 single-turn smoke example；完整 agent loop、错误回灌与 multi-turn 协议在 Plan 4b 落地。
 
 ```
 1. system_prompt = base_prompt
