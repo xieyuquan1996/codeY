@@ -35,7 +35,7 @@ pub fn check_plan_types(plan: &Plan, cat: &dyn ToolCatalog) -> Result<(), Compil
                 .and_then(|s| s.get("type"))
                 .and_then(|s| s.as_str())
                 .unwrap_or("any");
-            let got = binding_type(binding, &node_output)?;
+            let got = binding_type(binding, &node_output, &mut Vec::new())?;
             if !type_compatible(&got, expected) {
                 return Err(CompileError::InputTypeMismatch {
                     tool: n.tool.clone(),
@@ -46,13 +46,14 @@ pub fn check_plan_types(plan: &Plan, cat: &dyn ToolCatalog) -> Result<(), Compil
             }
         }
     }
-    binding_type(&plan.output, &node_output)?;
+    binding_type(&plan.output, &node_output, &mut Vec::new())?;
     Ok(())
 }
 
-fn binding_type(
-    b: &Binding,
+fn binding_type<'a>(
+    b: &'a Binding,
     node_output: &HashMap<&str, &serde_json::Value>,
+    scope: &mut Vec<&'a str>,
 ) -> Result<String, CompileError> {
     Ok(match b {
         Binding::Lit { lit } => json_value_type(lit),
@@ -65,10 +66,17 @@ fn binding_type(
                 path: r#ref.path.clone(),
             })?
         }
+        Binding::Local { local } => {
+            if scope.iter().rev().any(|name| *name == local.name) {
+                "any".into()
+            } else {
+                return Err(CompileError::UnknownLocalRef(local.name.clone()));
+            }
+        }
         Binding::Coalesce { coalesce } => {
             let mut branch_types = Vec::with_capacity(coalesce.len());
             for x in coalesce {
-                branch_types.push(binding_type(x, node_output)?);
+                branch_types.push(binding_type(x, node_output, scope)?);
             }
             if branch_types.iter().any(|t| t == "any") {
                 "any".into()
@@ -86,17 +94,21 @@ fn binding_type(
             }
         }
         Binding::When { when } => {
-            let c = binding_type(&when.cond, node_output)?;
+            let c = binding_type(&when.cond, node_output, scope)?;
             if c != "boolean" && c != "any" {
                 return Err(CompileError::WhenCondNotBool(c));
             }
-            binding_type(&when.then, node_output)?
+            binding_type(&when.then, node_output, scope)?
         }
         Binding::Map { map } => {
-            let o = binding_type(&map.over, node_output)?;
+            let o = binding_type(&map.over, node_output, scope)?;
             if o != "array" && o != "any" {
                 return Err(CompileError::MapOverNotArray(o));
             }
+            scope.push(map.r#as.as_str());
+            let do_type = binding_type(&map.r#do, node_output, scope);
+            scope.pop();
+            do_type?;
             "array".into()
         }
     })

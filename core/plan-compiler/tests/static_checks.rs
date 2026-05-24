@@ -1,19 +1,39 @@
 use codey_plan_compiler::{
-    CompileError, StaticToolCatalog, ToolSchema, static_checks::check_plan_types,
+    CompileError, StaticToolCatalog, ToolSchema, compile, static_checks::check_plan_types,
 };
 use codey_plan_ir::{Plan, ToolRef};
 use serde_json::json;
 
 fn make_catalog() -> StaticToolCatalog {
-    StaticToolCatalog::from_iter([(
-        ToolRef::from("fs.read"),
-        ToolSchema {
-            input: json!({"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}),
-            output: json!({"type": "object", "properties": {"content": {"type": "string"}}, "required": ["content"]}),
-            pure: true,
-            version: "0.1.0".into(),
-        },
-    )])
+    StaticToolCatalog::from_iter([
+        (
+            ToolRef::from("fs.read"),
+            ToolSchema {
+                input: json!({"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}),
+                output: json!({"type": "object", "properties": {"content": {"type": "string"}}, "required": ["content"]}),
+                pure: true,
+                version: "0.1.0".into(),
+            },
+        ),
+        (
+            ToolRef::from("fs.glob"),
+            ToolSchema {
+                input: json!({"type": "object", "properties": {"pattern": {"type": "string"}}, "required": ["pattern"]}),
+                output: json!({"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}}}, "required": ["paths"]}),
+                pure: true,
+                version: "0.1.0".into(),
+            },
+        ),
+        (
+            ToolRef::from("json.identity"),
+            ToolSchema {
+                input: json!({"type": "object", "properties": {"items": {"type": "any"}}, "required": ["items"]}),
+                output: json!({"type": "object", "properties": {"items": {"type": "any"}}, "required": ["items"]}),
+                pure: true,
+                version: "0.1.0".into(),
+            },
+        ),
+    ])
 }
 
 fn p(v: serde_json::Value) -> Plan {
@@ -134,4 +154,111 @@ fn coalesce_all_string_branches_accepted_as_string_input() {
         "output": {"lit": null}
     }));
     assert_eq!(check_plan_types(&plan, &cat), Ok(()));
+}
+
+#[test]
+fn local_outside_map_in_node_input_errors() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "a",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {
+                        "local": {
+                            "name": "p",
+                            "path": "$"
+                        }
+                    }
+                }
+            }
+        ],
+        "output": {
+            "lit": null
+        }
+    }));
+    assert!(matches!(
+        compile(&plan, &cat),
+        Err(CompileError::UnknownLocalRef(ref n)) if n == "p"
+    ));
+}
+
+#[test]
+fn local_outside_map_in_plan_output_errors() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "a",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {
+                        "lit": "x"
+                    }
+                }
+            }
+        ],
+        "output": {
+            "local": {
+                "name": "p",
+                "path": "$"
+            }
+        }
+    }));
+    assert!(matches!(
+        compile(&plan, &cat),
+        Err(CompileError::UnknownLocalRef(ref n)) if n == "p"
+    ));
+}
+
+#[test]
+fn local_inside_map_resolves_to_any_v1() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "list",
+                "tool": "fs.glob",
+                "inputs": {
+                    "pattern": {
+                        "lit": "src/**/*.rs"
+                    }
+                }
+            },
+            {
+                "id": "wrap",
+                "tool": "json.identity",
+                "inputs": {
+                    "items": {
+                        "map": {
+                            "over": {
+                                "ref": {
+                                    "node": "list",
+                                    "path": "$.paths"
+                                }
+                            },
+                            "as": "p",
+                            "do": {
+                                "local": {
+                                    "name": "p",
+                                    "path": "$"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ],
+        "output": {
+            "ref": {
+                "node": "wrap",
+                "path": "$.items"
+            }
+        }
+    }));
+    assert_eq!(compile(&plan, &cat).map(|_| ()), Ok(()));
 }

@@ -7,6 +7,8 @@ pub enum CompileError {
     DuplicateNodeId(String),
     #[error("ref points to unknown node: {0}")]
     UnknownNodeRef(String),
+    #[error("unknown local ref: {0}")]
+    UnknownLocalRef(String),
     #[error("ref points to nonexistent path {path} in node {node}")]
     UnknownNodePath { node: String, path: String },
     #[error("cycle detected involving node: {0}")]
