@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use codey_plan_compiler::compile;
 use codey_plan_ir::Plan;
-use codey_runtime::{Cache, ToolRegistry};
+use codey_runtime::{Cache, NullRolloutWriter, RolloutWriter, ToolRegistry};
 use serde::Serialize;
 use serde_json::Value as JsonValue;
 use serde_json::json;
@@ -19,6 +19,7 @@ pub struct Session {
     client: Client,
     registry: Arc<ToolRegistry>,
     cache: Arc<dyn Cache + Send + Sync>,
+    rollout: Option<Arc<dyn RolloutWriter>>,
     messages: Vec<Message>,
     model: String,
     max_iterations: u32,
@@ -35,6 +36,7 @@ impl Session {
             client,
             registry,
             cache,
+            rollout: None,
             messages: Vec::new(),
             model: DEFAULT_MODEL.into(),
             max_iterations: DEFAULT_MAX_ITERATIONS,
@@ -49,6 +51,11 @@ impl Session {
 
     pub fn with_max_iterations(mut self, n: u32) -> Self {
         self.max_iterations = n;
+        self
+    }
+
+    pub fn with_rollout(mut self, writer: Arc<dyn RolloutWriter>) -> Self {
+        self.rollout = Some(writer);
         self
     }
 
@@ -148,7 +155,18 @@ impl Session {
                 return PlanExecution::reflux("compile_error", source.to_string());
             }
         };
-        match codey_runtime::execute(&compiled, self.registry.clone(), self.cache.clone()).await {
+        let rollout = self
+            .rollout
+            .clone()
+            .unwrap_or_else(|| Arc::new(NullRolloutWriter));
+        match codey_runtime::execute_with_rollout(
+            &compiled,
+            self.registry.clone(),
+            self.cache.clone(),
+            rollout,
+        )
+        .await
+        {
             Ok(output) => PlanExecution::Success(output),
             Err(codey_runtime::ExecError::AskModel {
                 node,
