@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 const SUPPORTED_VERSION: &str = "1.0";
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default, schemars::JsonSchema)]
 pub struct PlanMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -12,7 +12,7 @@ pub struct PlanMeta {
     pub tags: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Plan {
     #[serde(deserialize_with = "deserialize_version")]
     pub version: String,

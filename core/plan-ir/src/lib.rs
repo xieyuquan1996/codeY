@@ -2,6 +2,7 @@ pub mod binding;
 pub mod node;
 pub mod plan;
 pub mod policy;
+pub mod schema;
 pub mod tool_ref;
 
 pub use binding::Binding;
