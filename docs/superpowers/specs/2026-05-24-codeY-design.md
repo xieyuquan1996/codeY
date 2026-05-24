@@ -206,8 +206,8 @@ struct Node {
 
 ## 5. DAG Runtime 规范（L1）
 
-> **v1.0 MVE 范围**（Plan 2）：§5.1 调度模型 + §5.2 Cache（仅 in-memory，sqlite 后端推后）+ 路径白名单兜底（替代 §5.3 沙箱）。`on_error` 实现 `Fail + Retry`。
-> **v1.0 推后**（Plan 3+）：sqlite cache 后端、shell.run、§5.3 沙箱 (→ v1.1)、§5.4 Rollout/Resume、`on_error::Skip / AskModel`。
+> **v1.0 MVE 范围**（Plan 3）：§5.1 调度模型 + §5.2 Cache（in-memory + sqlite 后端）+ 路径白名单兜底（替代 §5.3 沙箱）。`on_error` 实现 `Fail + Retry`。
+> **v1.0 推后**（Plan 4+）：shell.run、§5.3 沙箱 (→ v1.1)、§5.4 Rollout/Resume、`on_error::Skip / AskModel`。
 
 ### 5.1 调度模型
 
@@ -225,12 +225,13 @@ struct Node {
 ### 5.2 Cache 设计
 
 - 后端：**sqlite**（v1 决策）。理由：sled 速度更快但调试/检视工具链贫瘠；cache 命中可视化对早期 debug 极重要，sqlite 用任何 SQL 客户端就能看
+  - v1.0 已落地 `InMemoryCache` 与 `SqliteCache` 两个后端；sqlite 使用 `cache_v1` 表持久化，可跨进程重启命中
 - Key：`blake3(tool_id || ":" || tool_version || ":" || canonical_json(inputs))`
   - `tool_id`：tool 注册名，如 `"fs.read"`
   - `tool_version`：tool 实现的语义版本字符串；tool 自身升级即 cache 自动失效
   - `canonical_json`：JCS（RFC 8785）规范化序列化，避免同义 JSON 不同 hash
 - Value：`{output: JsonValue, exec_ms, tool_version, created_at}`
-- TTL：默认无限；按 tool 元数据 `cache_ttl_secs` 字段声明（e.g. `http.get` 默认 300s）
+- TTL：Plan 4 推后；默认无限，未来按 tool 元数据 `cache_ttl_secs` 字段声明（e.g. `http.get` 默认 300s）
 - 不缓存的 tool 由**工具自身声明** `purity = impure`（在 Tool trait 上）；runtime 强制不查 cache、不写 cache。`shell.run` / `fs.write` / `git.commit` 全部声明为 impure
 
 ### 5.3 沙箱
