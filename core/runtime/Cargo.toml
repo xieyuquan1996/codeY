@@ -17,8 +17,10 @@ async-trait = { workspace = true }
 blake3 = { workspace = true }
 serde_jcs = { workspace = true }
 rusqlite = { workspace = true }
+reqwest = { workspace = true }
 
 [dev-dependencies]
 pretty_assertions.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"
+wiremock = { workspace = true }
