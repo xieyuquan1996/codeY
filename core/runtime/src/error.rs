@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+
+use serde_json::Value as JsonValue;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -47,6 +50,12 @@ pub enum ExecError {
         node: String,
         tries: u32,
         source: ToolError,
+    },
+    #[error("ask_model requested for node {node}: {source}")]
+    AskModel {
+        node: String,
+        source: ToolError,
+        partial_outputs: HashMap<String, JsonValue>,
     },
     #[error("unsupported error policy for node {node}: {policy}")]
     UnsupportedErrorPolicy { node: String, policy: String },

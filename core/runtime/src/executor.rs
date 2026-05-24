@@ -40,12 +40,29 @@ pub async fn execute(
         }
 
         let mut level_results = Vec::with_capacity(level.len());
+        let mut ask_model = None;
         while let Some(res) = set.join_next().await {
-            level_results.push(res.map_err(|source| ExecError::Join(source.to_string()))??);
+            match res.map_err(|source| ExecError::Join(source.to_string()))? {
+                Ok(output) => level_results.push(output),
+                Err(ExecError::AskModel { node, source, .. }) => {
+                    if ask_model.is_none() {
+                        ask_model = Some((node, source));
+                    }
+                }
+                Err(source) => return Err(source),
+            }
         }
 
         for (node_id, output) in level_results {
             node_outputs.insert(node_id, output);
+        }
+
+        if let Some((node, source)) = ask_model {
+            return Err(ExecError::AskModel {
+                node,
+                source,
+                partial_outputs: node_outputs,
+            });
         }
     }
 
@@ -165,10 +182,14 @@ async fn invoke_with_policy(
             node: node_id.to_string(),
             policy: "skip".into(),
         }),
-        ErrorPolicy::AskModel => Err(ExecError::UnsupportedErrorPolicy {
-            node: node_id.to_string(),
-            policy: "ask_model".into(),
-        }),
+        ErrorPolicy::AskModel => tool
+            .invoke(inputs)
+            .await
+            .map_err(|source| ExecError::AskModel {
+                node: node_id.to_string(),
+                source,
+                partial_outputs: HashMap::new(),
+            }),
     }
 }
 
