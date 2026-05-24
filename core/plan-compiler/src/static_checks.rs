@@ -56,14 +56,12 @@ fn binding_type(
     Ok(match b {
         Binding::Lit { lit } => json_value_type(lit),
         Binding::Ref { r#ref } => {
-            let out = node_output.get(r#ref.node.as_str()).ok_or_else(|| {
-                CompileError::UnknownNodeRef(r#ref.node.clone())
-            })?;
-            resolve_path_type(out, &r#ref.path).map_err(|_| {
-                CompileError::UnknownNodePath {
-                    node: r#ref.node.clone(),
-                    path: r#ref.path.clone(),
-                }
+            let out = node_output
+                .get(r#ref.node.as_str())
+                .ok_or_else(|| CompileError::UnknownNodeRef(r#ref.node.clone()))?;
+            resolve_path_type(out, &r#ref.path).map_err(|_| CompileError::UnknownNodePath {
+                node: r#ref.node.clone(),
+                path: r#ref.path.clone(),
             })?
         }
         Binding::Coalesce { coalesce } => {

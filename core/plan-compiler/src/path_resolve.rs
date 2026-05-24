@@ -48,9 +48,7 @@ fn parse_path(path: &str) -> Result<Vec<Segment>, String> {
     let mut rest = &path[1..];
     while !rest.is_empty() {
         if let Some(stripped) = rest.strip_prefix('.') {
-            let end = stripped
-                .find(|c: char| c == '.' || c == '[')
-                .unwrap_or(stripped.len());
+            let end = stripped.find(['.', '[']).unwrap_or(stripped.len());
             out.push(Segment::Field(stripped[..end].to_string()));
             rest = &stripped[end..];
         } else if let Some(stripped) = rest.strip_prefix("[*]") {

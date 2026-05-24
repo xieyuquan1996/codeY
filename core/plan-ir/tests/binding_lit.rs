@@ -4,7 +4,9 @@ use serde_json::json;
 
 #[test]
 fn lit_string_roundtrips() {
-    let b = Binding::Lit { lit: json!("hello") };
+    let b = Binding::Lit {
+        lit: json!("hello"),
+    };
     let s = serde_json::to_value(&b).unwrap();
     assert_eq!(s, json!({"lit": "hello"}));
     let parsed: Binding = serde_json::from_value(s).unwrap();
@@ -13,7 +15,9 @@ fn lit_string_roundtrips() {
 
 #[test]
 fn lit_object_roundtrips() {
-    let b = Binding::Lit { lit: json!({"k": 1, "v": [true, null]}) };
+    let b = Binding::Lit {
+        lit: json!({"k": 1, "v": [true, null]}),
+    };
     let s = serde_json::to_value(&b).unwrap();
     assert_eq!(s, json!({"lit": {"k": 1, "v": [true, null]}}));
 }

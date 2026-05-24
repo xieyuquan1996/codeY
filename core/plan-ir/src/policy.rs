@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CachePolicy {
     #[default]
@@ -14,7 +16,9 @@ pub enum CachePolicy {
 pub enum ErrorPolicy {
     #[default]
     Fail,
-    Retry { times: u32 },
+    Retry {
+        times: u32,
+    },
     Skip,
     AskModel,
 }

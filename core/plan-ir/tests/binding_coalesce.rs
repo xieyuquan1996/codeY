@@ -7,7 +7,9 @@ fn coalesce_roundtrips() {
     let b = Binding::Coalesce {
         coalesce: vec![
             Binding::Lit { lit: json!(null) },
-            Binding::Lit { lit: json!("fallback") },
+            Binding::Lit {
+                lit: json!("fallback"),
+            },
         ],
     };
     let s = serde_json::to_value(&b).unwrap();
