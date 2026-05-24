@@ -36,6 +36,34 @@ let output = execute(&compiled, registry, cache).await?;
 
 Builtins include local filesystem tools, `text.concat`, and `http.get`; `http.get` caches UTF-8 text responses for 300 seconds by default.
 
+### Shell + Sandbox
+
+`shell.run` is opt-in. Register it with a `SandboxPolicy` so direct process execution is constrained by an absolute program allowlist, exact working-directory allowlist, timeout, output cap, and environment allowlist. It executes the target binary directly and does not invoke `sh -c`.
+
+```rust
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use codey_runtime::builtins::register_builtins_with_shell;
+use codey_runtime::{SandboxPolicy, ToolRegistry};
+
+# fn run(workspace: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+let allowed_roots = Arc::new(vec![workspace.clone()]);
+let sandbox = Arc::new(SandboxPolicy {
+    allowed_programs: vec![PathBuf::from("/bin/echo")],
+    allowed_cwd: vec![workspace],
+    timeout: Duration::from_secs(30),
+    max_output_bytes: 1024 * 1024,
+    env_allowlist: vec!["PATH".to_string()],
+});
+let mut registry = ToolRegistry::new();
+register_builtins_with_shell(&mut registry, allowed_roots, sandbox);
+# let _ = registry;
+# Ok(())
+# }
+```
+
 `codey-mcp-bridge` lets any MCP server's tools join the registry under `mcp.<server>.<tool>`.
 
 ```rust
@@ -132,14 +160,16 @@ Rollout/resume v1 deliberately uses a conservative stale strategy: if any comple
 use std::sync::Arc;
 
 use codey_agent::{Client, Session};
-use codey_runtime::builtins::register_builtins;
-use codey_runtime::{InMemoryCache, ToolRegistry};
+use codey_runtime::builtins::register_builtins_with_shell;
+use codey_runtime::{InMemoryCache, SandboxPolicy, ToolRegistry};
 
 # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 let client = Client::from_env()?;
-let allowed_roots = Arc::new(vec![std::env::current_dir()?]);
+let workspace = std::env::current_dir()?;
+let allowed_roots = Arc::new(vec![workspace.clone()]);
+let sandbox = Arc::new(SandboxPolicy::restrictive_default(workspace));
 let mut registry = ToolRegistry::new();
-register_builtins(&mut registry, allowed_roots);
+register_builtins_with_shell(&mut registry, allowed_roots, sandbox);
 
 let mut session = Session::new(
     client,

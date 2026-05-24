@@ -236,9 +236,10 @@ struct Node {
 
 ### 5.3 沙箱
 
-- v1：**直接复用** codex 的 `sandboxing` / `landlock` / `bwrap` / `linux-sandbox` / `execpolicy` crate
-- v2：原生集成，加 Windows / macOS 一等支持
-- 模型不能绕过沙箱：所有 `shell.run` 都走 executor，executor 强制套沙箱
+- v1：已落地 userspace `SandboxPolicy`：`shell.run` 只能直接执行绝对路径白名单中的程序，`cwd` 必须命中 allowlist，子进程有墙钟 timeout，stdout/stderr 各自有输出上限，环境变量先 `env_clear()` 再按 `env_allowlist` 注入
+- v1 不解析 `$PATH`、不走 `sh -c`、不支持模型指定 env override / timeout；调用方负责传 canonical 绝对路径并配置 policy
+- v2：强化为 kernel-level sandbox，集成 landlock / seccomp / bwrap，并加 Windows / macOS 一等支持
+- 模型不能绕过沙箱：所有 `shell.run` 都通过 runtime builtin，runtime 强制套 `SandboxPolicy`
 
 ### 5.4 Rollout / Resume
 
@@ -379,8 +380,8 @@ CI 必跑：单测 + 黄金测试 + clippy + rustfmt。可选：e2e（需 ANTHRO
 ### v1 范围（目标：3-4 个月单人 / 6-8 周三人）
 
 **包含**：
-- L0：fs / shell / git / text / mcp-bridge（不做 lsp / http）
-- L1：单机 DAG runtime + sqlite cache + 复用 codex sandbox
+- L0：fs / text / http / mcp-bridge 已落地；`shell.run` 已通过 `SandboxPolicy` 落地；git / lsp 推后
+- L1：单机 DAG runtime + sqlite cache + userspace sandbox v1（argv/cwd/env allowlist + timeout + output cap）；kernel-level sandbox 推到 v2
 - L2：**完整** Plan-Graph IR + compiler（核心，不可砍）
 - L3：Claude 4.x agent loop + plan re-emit on error + prompt cache
 - L4：Rust crate + TypeScript 绑定（napi-rs）；Python 推后到 v2
