@@ -22,6 +22,8 @@ pub enum CompileError {
         got: String,
         expected: String,
     },
+    #[error("coalesce branch has type {found}, expected {expected}")]
+    CoalesceTypeMismatch { expected: String, found: String },
     #[error("when.cond must resolve to boolean, got {0}")]
     WhenCondNotBool(String),
     #[error("map.over must resolve to array, got {0}")]

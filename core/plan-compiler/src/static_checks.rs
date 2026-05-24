@@ -46,6 +46,7 @@ pub fn check_plan_types(plan: &Plan, cat: &dyn ToolCatalog) -> Result<(), Compil
             }
         }
     }
+    binding_type(&plan.output, &node_output)?;
     Ok(())
 }
 
@@ -65,10 +66,24 @@ fn binding_type(
             })?
         }
         Binding::Coalesce { coalesce } => {
+            let mut branch_types = Vec::with_capacity(coalesce.len());
             for x in coalesce {
-                binding_type(x, node_output)?;
+                branch_types.push(binding_type(x, node_output)?);
             }
-            "any".into()
+            if branch_types.iter().any(|t| t == "any") {
+                "any".into()
+            } else {
+                let mut types = branch_types.into_iter();
+                let Some(expected) = types.next() else {
+                    return Ok("any".into());
+                };
+                for found in types {
+                    if found != expected {
+                        return Err(CompileError::CoalesceTypeMismatch { expected, found });
+                    }
+                }
+                expected
+            }
         }
         Binding::When { when } => {
             let c = binding_type(&when.cond, node_output)?;

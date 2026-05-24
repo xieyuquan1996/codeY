@@ -58,6 +58,13 @@ pub fn topo_levels(plan: &Plan) -> Result<Vec<Vec<String>>, CompileError> {
             }
         }
     }
+    let mut output_refs = HashSet::new();
+    collect_refs(&plan.output, &mut output_refs);
+    for r in &output_refs {
+        if !id_to_idx.contains_key(r) {
+            return Err(CompileError::UnknownNodeRef(r.clone()));
+        }
+    }
     if let Err(c) = toposort(&g, None) {
         return Err(CompileError::Cycle(ids[c.node_id()].clone()));
     }

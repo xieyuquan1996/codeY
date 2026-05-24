@@ -51,3 +51,17 @@ fn compile_propagates_duplicate_id_error() {
         Err(CompileError::DuplicateNodeId("a".into()))
     );
 }
+
+#[test]
+fn compile_rejects_unknown_ref_in_output() {
+    let plan: Plan = serde_json::from_value(json!({
+        "version": "1.0",
+        "nodes": [],
+        "output": {"ref": {"node": "missing", "path": "$.x"}}
+    }))
+    .unwrap();
+    assert_eq!(
+        compile(&plan, &cat()),
+        Err(CompileError::UnknownNodeRef("missing".into()))
+    );
+}

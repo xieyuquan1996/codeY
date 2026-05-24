@@ -62,3 +62,76 @@ fn unknown_tool_rejected() {
         Err(CompileError::UnknownTool(_))
     ));
 }
+
+#[test]
+fn unknown_output_ref_path_rejected() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {"id": "r", "tool": "fs.read", "inputs": {"path": {"lit": "x"}}}
+        ],
+        "output": {"ref": {"node": "r", "path": "$.missing"}}
+    }));
+    assert_eq!(
+        check_plan_types(&plan, &cat),
+        Err(CompileError::UnknownNodePath {
+            node: "r".into(),
+            path: "$.missing".into()
+        })
+    );
+}
+
+#[test]
+fn coalesce_mixed_branch_types_rejected() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "r",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {
+                        "coalesce": [
+                            {"lit": "fallback"},
+                            {"lit": 42}
+                        ]
+                    }
+                }
+            }
+        ],
+        "output": {"lit": null}
+    }));
+    assert_eq!(
+        check_plan_types(&plan, &cat),
+        Err(CompileError::CoalesceTypeMismatch {
+            expected: "string".into(),
+            found: "number".into()
+        })
+    );
+}
+
+#[test]
+fn coalesce_all_string_branches_accepted_as_string_input() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "r",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {
+                        "coalesce": [
+                            {"lit": "primary"},
+                            {"lit": "fallback"}
+                        ]
+                    }
+                }
+            }
+        ],
+        "output": {"lit": null}
+    }));
+    assert_eq!(check_plan_types(&plan, &cat), Ok(()));
+}
