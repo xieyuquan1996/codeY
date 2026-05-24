@@ -36,6 +36,31 @@ let output = execute(&compiled, registry, cache).await?;
 
 Builtins include local filesystem tools, `text.concat`, and `http.get`; `http.get` caches UTF-8 text responses for 300 seconds by default.
 
+`codey-mcp-bridge` lets any MCP server's tools join the registry under `mcp.<server>.<tool>`.
+
+```rust
+use codey_mcp_bridge::{McpBridge, McpServerConfig};
+use codey_runtime::ToolRegistry;
+
+# async fn run() -> Result<(), Box<dyn std::error::Error>> {
+let mut registry = ToolRegistry::new();
+let bridge = McpBridge::register_with(
+    vec![McpServerConfig {
+        name: "github".to_string(),
+        command: "github-mcp-server".to_string(),
+        args: vec![],
+        env: vec![],
+    }],
+    &mut registry,
+)
+.await?;
+
+let tool = registry.get("mcp.github.create_issue");
+# let _ = (bridge, tool);
+# Ok(())
+# }
+```
+
 ### Persistent cache
 
 Swap `InMemoryCache` for `SqliteCache::new(path)` to persist cache hits across process restarts:

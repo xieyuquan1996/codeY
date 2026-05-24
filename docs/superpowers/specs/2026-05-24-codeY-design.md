@@ -330,6 +330,7 @@ codeY/
 ```
 
 约束：
+- mcp-bridge 已落地 v1 stdio transport（Plan 5）；HTTP/SSE 和 resource/prompt 在 v2。
 - L0/L1/L2 是 `no_std`-friendly Rust（除 dag-runtime 用 Tokio）
 - Adapter 都是薄壳：CLI 总代码 < 5% 主仓
 - 所有 crate 严格 deny `unsafe`（除 sandbox crate 在已审计模块）
