@@ -1,5 +1,6 @@
 pub mod error;
 pub mod tool_catalog;
+pub mod topo;
 pub mod validator;
 
 pub use error::CompileError;
