@@ -4,7 +4,7 @@ SDK-first AI agent harness with declarative Plan-Graph IR. See `docs/superpowers
 
 ## Status
 
-Plan 3 complete: the runtime can execute compiled plans end-to-end with builtin tools, level-parallel scheduling, retry, in-memory and SQLite cache backends, and path allowlist checks.
+Plan 4 complete: end-to-end agent loop with Claude. The runtime executes Plans emitted by Claude via strict tool use; failures route back via tool_result reflux; ask_model bubbles partial state.
 
 ## Runtime Quick Start
 
@@ -58,15 +58,41 @@ let output = execute(&compiled, registry, cache).await?;
 
 Any SQL client can inspect `cache_v1`, which is useful for debugging cache key collisions.
 
-## Claude API Client
+## Agent Loop
 
-`codey-agent` contains a minimal Claude Messages API client using `reqwest`. It reads `ANTHROPIC_API_KEY` from the environment and posts to the complete Messages endpoint.
+`codey-agent` runs a multi-turn Claude session. Claude emits a Plan through strict `submit_plan` tool use, the runtime compiles and executes it, and `Session` sends the result or reflux error back as a `tool_result`.
 
-Manual smoke test:
+```rust
+use std::sync::Arc;
+
+use codey_agent::{Client, Session};
+use codey_runtime::builtins::register_builtins;
+use codey_runtime::{InMemoryCache, ToolRegistry};
+
+# async fn run() -> Result<(), Box<dyn std::error::Error>> {
+let client = Client::from_env()?;
+let allowed_roots = Arc::new(vec![std::env::current_dir()?]);
+let mut registry = ToolRegistry::new();
+register_builtins(&mut registry, allowed_roots);
+
+let mut session = Session::new(
+    client,
+    Arc::new(registry),
+    Arc::new(InMemoryCache::new()),
+);
+let outcome = session.run("Read README.md and summarize in one sentence").await?;
+# let _ = outcome;
+# Ok(())
+# }
+```
+
+Manual agent-loop smoke test:
 
 ```
-ANTHROPIC_API_KEY=... cargo run -p codey-agent --example single_turn_demo
+ANTHROPIC_API_KEY=... cargo run -p codey-agent --example agent_loop_demo
 ```
+
+`single_turn_demo` remains available as the low-level client smoke test.
 
 ## Build
 

@@ -256,7 +256,7 @@ struct Node {
 
 ### 6.1 单回合协议
 
-> Plan 4a 范围：仅落地基础 Claude Messages API client（无 streaming / prompt caching / extended thinking）与手动 single-turn smoke example；完整 agent loop、错误回灌与 multi-turn 协议在 Plan 4b 落地。
+> Plan 4b 已落地：Session + system prompt + submit_plan tool decl + 单回合 dispatch + 多回合 loop + 三路 reflux (validator/exec/ask_model)。Streaming / prompt caching / extended thinking 仍推后到 Plan 6。
 
 ```
 1. system_prompt = base_prompt
