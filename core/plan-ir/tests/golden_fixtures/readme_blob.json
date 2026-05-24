@@ -9,10 +9,8 @@
       "cache": "memo" },
     { "id": "blob", "tool": "text.concat",
       "inputs": {
-        "parts": { "lit": [
-          { "ref": { "node": "readme", "path": "$.content" } },
-          { "ref": { "node": "pkg", "path": "$.content" } }
-        ] }
+        "first":  { "ref": { "node": "readme", "path": "$.content" } },
+        "second": { "ref": { "node": "pkg", "path": "$.content" } }
       },
       "cache": "memo" }
   ],
