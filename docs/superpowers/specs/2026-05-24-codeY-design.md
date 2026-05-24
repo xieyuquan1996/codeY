@@ -99,7 +99,7 @@ struct Node {
     tool: ToolRef,                               // "fs.read" | "recipe:commit" | ...
     inputs: BTreeMap<String, Binding>,           // 按字段名喂参数
     cache: CachePolicy,                          // memo | session | none
-    on_error: ErrorPolicy,                       // fail | retry(n) | skip | ask_model
+    on_error: ErrorPolicy,                       // JSON 形态：{"kind": "fail"} | {"kind": "retry", "times": 3} | {"kind": "skip"} | {"kind": "ask_model"}
     timeout_ms: Option<u32>,
     label: Option<String>,                       // 调试 UI 用
 }
