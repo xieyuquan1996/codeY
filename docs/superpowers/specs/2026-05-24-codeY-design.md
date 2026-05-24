@@ -206,12 +206,16 @@ struct Node {
 
 ## 5. DAG Runtime 规范（L1）
 
+> **v1.0 MVE 范围**（Plan 2）：§5.1 调度模型 + §5.2 Cache（仅 in-memory，sqlite 后端推后）+ 路径白名单兜底（替代 §5.3 沙箱）。`on_error` 实现 `Fail + Retry`。
+> **v1.0 推后**（Plan 3+）：sqlite cache 后端、shell.run、§5.3 沙箱 (→ v1.1)、§5.4 Rollout/Resume、`on_error::Skip / AskModel`。
+
 ### 5.1 调度模型
 
-- 拓扑排序后按 level 推进；同 level 节点并发（Tokio）
+- 拓扑排序后按 level 推进；同 level 节点并发（Tokio `JoinSet`）
 - 每节点执行前查 cache（按 `tool_id + normalized_inputs` 的 BLAKE3 哈希）
 - 节点输出固化前先经 schema 验证；不通过算 failed
 - 失败按 `on_error` 处理；不可恢复失败 → 整图暂停 + 写 rollout
+- 全部节点完成后，evaluate `plan.output`（也是 Binding）拿到最终结果返回
 
 ### 5.2 Cache 设计
 
