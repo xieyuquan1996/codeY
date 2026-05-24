@@ -8,9 +8,18 @@ pub struct RefTarget {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WhenBranch {
+    pub cond: Box<Binding>,
+    pub then: Box<Binding>,
+    #[serde(rename = "else", skip_serializing_if = "Option::is_none", default)]
+    pub else_branch: Option<Box<Binding>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Binding {
     Lit { lit: JsonValue },
     Ref { r#ref: RefTarget },
     Coalesce { coalesce: Vec<Binding> },
+    When { when: WhenBranch },
 }
