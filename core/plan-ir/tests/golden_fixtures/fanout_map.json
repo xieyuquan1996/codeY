@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "nodes": [
+    { "id": "list", "tool": "fs.glob",
+      "inputs": { "pattern": { "lit": "src/**/*.rs" } } },
+    { "id": "sizes", "tool": "text.collect",
+      "inputs": {
+        "items": {
+          "map": {
+            "over": { "ref": { "node": "list", "path": "$.paths" } },
+            "as": "p",
+            "do": { "ref": { "node": "$p", "path": "$" } }
+          }
+        }
+      } }
+  ],
+  "output": { "ref": { "node": "sizes", "path": "$.items" } }
+}

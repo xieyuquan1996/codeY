@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "nodes": [
+    { "id": "readme", "tool": "fs.read",
+      "inputs": { "path": { "lit": "README.md" } },
+      "cache": "memo" },
+    { "id": "pkg", "tool": "fs.read",
+      "inputs": { "path": { "lit": "package.json" } },
+      "cache": "memo" },
+    { "id": "blob", "tool": "text.concat",
+      "inputs": {
+        "parts": { "lit": [
+          { "ref": { "node": "readme", "path": "$.content" } },
+          { "ref": { "node": "pkg", "path": "$.content" } }
+        ] }
+      },
+      "cache": "memo" }
+  ],
+  "output": { "ref": { "node": "blob", "path": "$.text" } }
+}
