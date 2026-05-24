@@ -71,14 +71,14 @@ pub struct Message {
     pub content: JsonValue,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Clone)]
 pub struct ToolDecl {
     pub name: String,
     pub description: String,
     pub input_schema: JsonValue,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, Clone)]
 pub struct MessagesResponse {
     pub id: String,
     pub model: String,
@@ -88,7 +88,7 @@ pub struct MessagesResponse {
     pub stop_sequence: Option<String>,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ContentBlock {
     Text {

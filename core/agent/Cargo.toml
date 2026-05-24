@@ -12,6 +12,7 @@ codey-plan-compiler = { path = "../plan-compiler" }
 codey-runtime = { path = "../runtime" }
 serde.workspace = true
 serde_json.workspace = true
+schemars.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true }
 reqwest = { workspace = true }

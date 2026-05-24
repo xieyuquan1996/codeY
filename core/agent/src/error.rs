@@ -12,4 +12,12 @@ pub enum AgentError {
     NoPlanToolUse(String),
     #[error("plan parse error: {0}")]
     PlanParse(#[from] serde_json::Error),
+    #[error("compile error: {0}")]
+    Compile(String),
+    #[error("execution error: {0}")]
+    Exec(String),
+    #[error("maximum agent iterations reached")]
+    MaxIterationsReached,
+    #[error("protocol violation: {0}")]
+    ProtocolViolation(String),
 }

@@ -159,6 +159,7 @@ dependencies = [
  "codey-runtime",
  "pretty_assertions",
  "reqwest",
+ "schemars",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
