@@ -40,6 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     truncate(&input.to_string(), 120)
                 );
             }
+            ContentBlock::Thinking { .. } | ContentBlock::Unknown => {}
         }
     }
 

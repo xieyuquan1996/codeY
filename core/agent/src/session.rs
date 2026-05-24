@@ -122,7 +122,7 @@ impl Session {
     fn append_assistant(&mut self, resp: &MessagesResponse) -> Result<(), AgentError> {
         self.messages.push(Message {
             role: "assistant".into(),
-            content: serde_json::to_value(&resp.content)?,
+            content: resp.raw_content.clone(),
         });
         Ok(())
     }

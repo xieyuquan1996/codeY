@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use serde::de;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value as JsonValue;
 
 use crate::error::AgentError;
@@ -91,14 +92,45 @@ pub struct ToolDecl {
     pub input_schema: JsonValue,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Debug, Clone)]
 pub struct MessagesResponse {
     pub id: String,
     pub model: String,
     pub role: String,
     pub content: Vec<ContentBlock>,
+    pub raw_content: JsonValue,
     pub stop_reason: Option<String>,
     pub stop_sequence: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for MessagesResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct RawMessagesResponse {
+            id: String,
+            model: String,
+            role: String,
+            content: JsonValue,
+            stop_reason: Option<String>,
+            stop_sequence: Option<String>,
+        }
+
+        let raw = RawMessagesResponse::deserialize(deserializer)?;
+        let content = serde_json::from_value(raw.content.clone()).map_err(de::Error::custom)?;
+
+        Ok(Self {
+            id: raw.id,
+            model: raw.model,
+            role: raw.role,
+            content,
+            raw_content: raw.content,
+            stop_reason: raw.stop_reason,
+            stop_sequence: raw.stop_sequence,
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -107,11 +139,17 @@ pub enum ContentBlock {
     Text {
         text: String,
     },
+    Thinking {
+        thinking: String,
+        signature: Option<String>,
+    },
     ToolUse {
         id: String,
         name: String,
         input: JsonValue,
     },
+    #[serde(other)]
+    Unknown,
 }
 
 impl MessagesResponse {
@@ -142,5 +180,47 @@ mod tests {
     fn default_base_url_when_unset() {
         let client = Client::new("k");
         assert_eq!(client.base_url, DEFAULT_BASE_URL);
+    }
+
+    #[test]
+    fn parses_thinking_block() {
+        let json = r#"{"content":[{"signature":"sig_xxx","thinking":"...","type":"thinking"},{"text":"Hi! How can I help you today?","type":"text"}],"id":"msg_x","model":"claude-opus-4-5","role":"assistant","stop_reason":"end_turn","stop_sequence":null,"type":"message","usage":{"input_tokens":1,"output_tokens":43}}"#;
+
+        let response: MessagesResponse = serde_json::from_str(json).expect("response parses");
+
+        assert!(response.find_tool_use("submit_plan").is_none());
+        assert!(response.content.iter().any(|block| {
+            matches!(
+                block,
+                ContentBlock::Text { text } if text.starts_with("Hi!")
+            )
+        }));
+    }
+
+    #[test]
+    fn parses_unknown_block_type() {
+        let json = r#"{"content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"abc"}},{"type":"text","text":"ok"}],"id":"msg_x","model":"claude-opus-4-5","role":"assistant","stop_reason":"end_turn","stop_sequence":null,"type":"message"}"#;
+
+        let response: MessagesResponse = serde_json::from_str(json).expect("response parses");
+
+        assert!(
+            response
+                .content
+                .iter()
+                .any(|block| matches!(block, ContentBlock::Text { text } if text == "ok"))
+        );
+    }
+
+    #[test]
+    fn roundtrip_preserves_thinking_in_assistant_echo() {
+        let json = r#"{"content":[{"signature":"sig_xxx","thinking":"...","type":"thinking"},{"text":"Hi! How can I help you today?","type":"text"}],"id":"msg_x","model":"claude-opus-4-5","role":"assistant","stop_reason":"end_turn","stop_sequence":null,"type":"message","usage":{"input_tokens":1,"output_tokens":43}}"#;
+
+        let response: MessagesResponse = serde_json::from_str(json).expect("response parses");
+        let encoded = serde_json::to_string(&response.raw_content).expect("raw content serializes");
+        let decoded: JsonValue = serde_json::from_str(&encoded).expect("raw content parses");
+
+        assert_eq!(decoded[0]["type"], "thinking");
+        assert_eq!(decoded[0]["thinking"], "...");
+        assert_eq!(decoded[0]["signature"], "sig_xxx");
     }
 }
