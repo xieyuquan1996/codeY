@@ -303,32 +303,24 @@ Plan 6 v1 简化：任一已完成节点 stale 时，整体 plan 重跑；精确
 ```
 codeY/
 ├── Cargo.toml             workspace
-├── core/                  L1 + L2
-│   ├── plan-ir/           AST + serde + JSON schema 生成
-│   ├── plan-compiler/     校验 / 拓扑 / 静态分析 / dead-code elim
-│   ├── dag-runtime/       Tokio scheduler + 并行 + retry + cancel
-│   ├── cache/             content-addressed (BLAKE3) + sled
-│   └── sandbox/           re-export of codex-sandboxing
-├── agent/                 L3
-│   ├── claude-client/     Anthropic API + prompt cache + streaming
-│   ├── runner/            对话循环 + plan 提交 + 错误回灌（不用 `loop` 避开 Rust 关键字）
-│   └── prompts/           plan-emission system prompt + few-shot
-├── tools/                 L0
-│   ├── tool-trait/        统一 Tool trait + 注册表（含 purity / cache_ttl 元数据）
-│   ├── builtin/           v1: fs / shell / git / text；v2: + http / lsp
-│   ├── mcp-bridge/        MCP client → 自动转换为 plan tool
+├── core/                  L0-L3 已落地
+│   ├── plan-ir/           ✓ AST + serde + JSON schema 生成
+│   ├── plan-compiler/     ✓ 校验 / 拓扑 / 静态分析 / dead-code elim
+│   ├── runtime/           ✓ Tokio scheduler + sqlite cache + rollout/resume + sandbox
+│   ├── agent/             ✓ Claude client + session runner + prompts
+│   ├── mcp-bridge/        ✓ MCP client → 自动转换为 plan tool
 │   └── recipe/            Skill-Recipe 解析 + 注册（v2）
 ├── sdk/                   L4
-│   ├── rust/              原生 crate（cargo add codey）
+│   ├── rust/              ✓ 原生 workspace crates
 │   ├── python/            PyO3 binding
 │   └── typescript/        napi-rs binding
 ├── shells/                L5
-│   ├── cli/               主 CLI（默认壳，v1）
+│   ├── cli/               ✓ 主 CLI（默认壳，v1）
 │   └── ...                v2: mcp-server / lsp / vscode-ide-companion
 ├── side-car/
-│   ├── event-bus/         hook 触发 + 调试 UI 数据源（v1）
-│   ├── policy/            权限策略评估（v1）
-│   ├── rollout-store/     rollout.jsonl 写入与重放（v1）
+│   ├── event-bus/         hook 触发 + 调试 UI 数据源（v1.x）
+│   ├── policy/            权限策略评估（v1.x）
+│   ├── rollout-store/     ✓ rollout.jsonl 写入与重放（runtime v1）
 │   └── ...                v2: skill-library / plan-inspector-ui
 └── docs/
     └── superpowers/specs/ 本文件所在
@@ -380,13 +372,13 @@ CI 必跑：单测 + 黄金测试 + clippy + rustfmt。可选：e2e（需 ANTHRO
 ### v1 范围（目标：3-4 个月单人 / 6-8 周三人）
 
 **包含**：
-- L0：fs / text / http / mcp-bridge 已落地；`shell.run` 已通过 `SandboxPolicy` 落地；git / lsp 推后
-- L1：单机 DAG runtime + sqlite cache + userspace sandbox v1（argv/cwd/env allowlist + timeout + output cap）；kernel-level sandbox 推到 v2
-- L2：**完整** Plan-Graph IR + compiler（核心，不可砍）
-- L3：Claude 4.x agent loop + plan re-emit on error + prompt cache
-- L4：Rust crate + TypeScript 绑定（napi-rs）；Python 推后到 v2
-- L5：CLI 一种壳
-- Rollout / Resume：**包含**（约 1-2 周投入，长任务必备）
+- ✓ L0：fs / text / http / mcp-bridge 已落地；`shell.run` 已通过 `SandboxPolicy` 落地；git / lsp 推后
+- ✓ L1：单机 DAG runtime + sqlite cache + userspace sandbox v1（argv/cwd/env allowlist + timeout + output cap）；kernel-level sandbox 推到 v2
+- ✓ L2：**完整** Plan-Graph IR + compiler（核心，不可砍）
+- ✓ L3：Claude 4.x agent loop + plan re-emit on error + prompt cache
+- ✓ L4：Rust crate 已落地；TypeScript 绑定（napi-rs）推后到 v1.x；Python 推后到 v2
+- ✓ L5：CLI 一种壳
+- ✓ Rollout / Resume：**包含**（约 1-2 周投入，长任务必备）
 
 TypeScript 优先于 Python 的理由：v1 主接入面是 IDE 插件 / CI 脚本 / Web 工具链，这些都在 Node 生态；Python 绑定可作为 v2 第一个补充。
 

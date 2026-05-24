@@ -4,7 +4,40 @@ SDK-first AI agent harness with declarative Plan-Graph IR. See `docs/superpowers
 
 ## Status
 
-Plan 4 complete: end-to-end agent loop with Claude. The runtime executes Plans emitted by Claude via strict tool use; failures route back via tool_result reflux; ask_model bubbles partial state.
+v1.0 complete: CLI + SDK + agent loop + rollout/resume + sandbox + MCP bridge.
+
+## Quick Start
+
+Install the CLI from this workspace and run a one-shot agent goal:
+
+```
+cargo install --path shells/cli
+ANTHROPIC_API_KEY=... codey run "summarize README"
+```
+
+By default, `codey run` uses the current directory as the workspace, stores SQLite cache data at `.codey/cache.db`, writes rollout JSONL files under `.codey/rollouts/`, and looks for config at `./.codey/config.toml` then `~/.codey/config.toml`.
+
+Example `.codey/config.toml`:
+
+```toml
+allowed_roots = ["./", "/tmp/codey-scratch"]
+
+[shell]
+allowed_programs = ["/bin/echo", "/usr/bin/cat", "/usr/bin/grep", "/bin/ls"]
+allowed_cwd      = ["./"]
+timeout_secs     = 30
+max_output_bytes = 1048576
+env_allowlist    = ["PATH", "HOME", "LANG"]
+
+[[mcp]]
+name    = "github"
+command = "github-mcp-server"
+args    = []
+env     = { GITHUB_TOKEN = "${env:GITHUB_TOKEN}" }
+
+[api]
+model = "claude-opus-4-7"
+```
 
 ## Runtime Quick Start
 
