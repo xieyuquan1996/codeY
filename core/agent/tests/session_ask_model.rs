@@ -1,3 +1,4 @@
+use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -53,7 +54,9 @@ impl Tool for FailingTool {
 
 #[tokio::test]
 async fn session_refluxes_ask_model_with_partial_outputs() {
-    let server = MockServer::start().await;
+    let Some(server) = start_mock_server_or_skip().await else {
+        return;
+    };
     let calls = Arc::new(AtomicUsize::new(0));
     Mock::given(method("POST"))
         .respond_with(AskModelResponses {
@@ -117,6 +120,14 @@ fn is_ask_model_tool_result(block: &JsonValue) -> bool {
 
 struct AskModelResponses {
     calls: Arc<AtomicUsize>,
+}
+
+async fn start_mock_server_or_skip() -> Option<MockServer> {
+    if TcpListener::bind(("127.0.0.1", 0)).is_err() {
+        eprintln!("skipping mock HTTP test: localhost listener unavailable");
+        return None;
+    }
+    Some(MockServer::start().await)
 }
 
 impl Respond for AskModelResponses {

@@ -1,11 +1,14 @@
 use codey_agent::{AgentError, Client, ContentBlock, Message, MessagesRequest};
 use serde_json::json;
+use std::net::TcpListener;
 use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 #[tokio::test]
 async fn send_parses_text_response() {
-    let server = MockServer::start().await;
+    let Some(server) = start_mock_server_or_skip().await else {
+        return;
+    };
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "id": "x",
@@ -32,7 +35,9 @@ async fn send_parses_text_response() {
 
 #[tokio::test]
 async fn send_parses_tool_use_response() {
-    let server = MockServer::start().await;
+    let Some(server) = start_mock_server_or_skip().await else {
+        return;
+    };
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "id": "x",
@@ -62,7 +67,9 @@ async fn send_parses_tool_use_response() {
 
 #[tokio::test]
 async fn send_propagates_non_2xx_status_as_api_error() {
-    let server = MockServer::start().await;
+    let Some(server) = start_mock_server_or_skip().await else {
+        return;
+    };
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(400).set_body_string("bad request"))
         .mount(&server)
@@ -91,4 +98,12 @@ fn minimal_request() -> MessagesRequest {
         }],
         tools: vec![],
     }
+}
+
+async fn start_mock_server_or_skip() -> Option<MockServer> {
+    if TcpListener::bind(("127.0.0.1", 0)).is_err() {
+        eprintln!("skipping mock HTTP test: localhost listener unavailable");
+        return None;
+    }
+    Some(MockServer::start().await)
 }
