@@ -217,6 +217,11 @@ struct Node {
 - 失败按 `on_error` 处理；不可恢复失败 → 整图暂停 + 写 rollout
 - 全部节点完成后，evaluate `plan.output`（也是 Binding）拿到最终结果返回
 
+**v1.0 已知简化**（end-of-Plan-2 review 后明确）：
+- 节点 output schema 校验仅比较 top-level `"type"` 字段；嵌套 properties/items 不校验。Plan 3+ 升级为递归 schema 校验。
+- `map` 内部 fan-out 在 evaluator 中串行展开；不在同 map 内并行。Plan 3+ 可视吞吐需要升级。
+- 路径白名单作为唯一沙箱手段；`fs.write` 在写入前用 `symlink_metadata` 拒绝 leaf symlink，但仍存在 TOCTOU 窗口。`O_NOFOLLOW`-based 原子修复在 v1.1 沙箱 plan 中处理。
+
 ### 5.2 Cache 设计
 
 - 后端：**sqlite**（v1 决策）。理由：sled 速度更快但调试/检视工具链贫瘠；cache 命中可视化对早期 debug 极重要，sqlite 用任何 SQL 客户端就能看
