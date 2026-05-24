@@ -73,8 +73,14 @@ async fn execute_node(
     let key = use_cache.then(|| cache_key(&tool_id, tool.version(), &inputs));
     if let Some(key) = &key {
         if let Some(entry) = cache.get(key).await {
-            validate_output_schema(&node.id, &entry.output, tool.output_schema())?;
-            return Ok((node.id, entry.output));
+            let expired = match tool.cache_ttl_secs() {
+                None => false,
+                Some(ttl) => now_unix_ms() > entry.created_at_unix_ms + (ttl as i64) * 1000,
+            };
+            if !expired {
+                validate_output_schema(&node.id, &entry.output, tool.output_schema())?;
+                return Ok((node.id, entry.output));
+            }
         }
     }
 
@@ -90,16 +96,20 @@ async fn execute_node(
                     output: output.clone(),
                     tool_version: tool.version().to_string(),
                     exec_ms: started.elapsed().as_millis() as u64,
-                    created_at_unix_ms: SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map(|duration| duration.as_millis() as i64)
-                        .unwrap_or(0),
+                    created_at_unix_ms: now_unix_ms(),
                 },
             )
             .await;
     }
 
     Ok((node.id, output))
+}
+
+fn now_unix_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 fn eval_inputs(

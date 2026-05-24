@@ -17,6 +17,11 @@ pub trait Tool: Send + Sync {
     fn is_pure(&self) -> bool {
         true
     }
+    /// Cache entries older than this are treated as miss.
+    /// None = no expiry (pure deterministic tools).
+    fn cache_ttl_secs(&self) -> Option<u64> {
+        None
+    }
     async fn invoke(&self, inputs: &JsonValue) -> Result<JsonValue, ToolError>;
 }
 
