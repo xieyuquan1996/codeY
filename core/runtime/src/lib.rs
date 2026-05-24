@@ -8,6 +8,7 @@ pub mod json_path;
 pub mod path_guard;
 pub mod resume;
 pub mod rollout;
+pub mod sandbox;
 pub mod tool;
 
 pub use cache::{Cache, CacheEntry, InMemoryCache, cache_key};
@@ -17,4 +18,5 @@ pub use eval::{EvalScope, eval};
 pub use executor::{execute, execute_with_rollout};
 pub use resume::{ResumeError, resume_from_rollout};
 pub use rollout::{FileRolloutWriter, NullRolloutWriter, RolloutEvent, RolloutWriter};
+pub use sandbox::SandboxPolicy;
 pub use tool::{Tool, ToolRegistry};
