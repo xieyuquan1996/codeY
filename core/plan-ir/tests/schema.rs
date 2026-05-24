@@ -11,11 +11,13 @@ fn schema_generates_and_is_valid_json() {
 }
 
 #[test]
-fn schema_includes_five_binding_variants() {
+fn schema_includes_six_binding_variants() {
     let s = plan_json_schema();
     let v: Value = serde_json::to_value(&s).unwrap();
     let dumped = serde_json::to_string(&v).unwrap();
-    for kw in ["lit", "ref", "coalesce", "when", "map"] {
+    let variants = ["lit", "ref", "local", "coalesce", "when", "map"];
+    assert_eq!(variants.len(), 6);
+    for kw in variants {
         assert!(dumped.contains(kw), "schema missing binding kind: {kw}");
     }
 }

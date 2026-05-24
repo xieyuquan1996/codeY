@@ -8,6 +8,12 @@ pub struct RefTarget {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct LocalRef {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct WhenBranch {
     pub cond: Box<Binding>,
     pub then: Box<Binding>,
@@ -27,6 +33,7 @@ pub struct MapBranch {
 pub enum Binding {
     Lit { lit: JsonValue },
     Ref { r#ref: RefTarget },
+    Local { local: LocalRef },
     Coalesce { coalesce: Vec<Binding> },
     When { when: WhenBranch },
     Map { map: MapBranch },
