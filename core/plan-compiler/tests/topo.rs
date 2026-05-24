@@ -62,3 +62,40 @@ fn unknown_ref_rejected() {
         Err(CompileError::UnknownNodeRef("ghost".into()))
     );
 }
+
+#[test]
+fn topo_does_not_treat_local_as_node_ref() {
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "list",
+                "tool": "fs.glob",
+                "inputs": {
+                    "pattern": {
+                        "lit": "**/*.rs"
+                    }
+                }
+            }
+        ],
+        "output": {
+            "map": {
+                "over": {
+                    "ref": {
+                        "node": "list",
+                        "path": "$.paths"
+                    }
+                },
+                "as": "p",
+                "do": {
+                    "local": {
+                        "name": "p",
+                        "path": "$"
+                    }
+                }
+            }
+        }
+    }));
+    let levels = topo_levels(&plan).unwrap();
+    assert_eq!(levels, vec![vec!["list".to_string()]]);
+}

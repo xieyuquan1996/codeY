@@ -10,6 +10,7 @@ pub(crate) fn collect_refs(b: &Binding, out: &mut HashSet<String>) {
         Binding::Ref { r#ref } => {
             out.insert(r#ref.node.clone());
         }
+        Binding::Local { .. } => {}
         Binding::Coalesce { coalesce } => {
             for x in coalesce {
                 collect_refs(x, out);
