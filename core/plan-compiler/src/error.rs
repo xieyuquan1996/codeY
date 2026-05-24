@@ -9,6 +9,8 @@ pub enum CompileError {
     UnknownNodeRef(String),
     #[error("unknown local ref: {0}")]
     UnknownLocalRef(String),
+    #[error("local path {path} does not exist in local {name}")]
+    UnknownLocalPath { name: String, path: String },
     #[error("ref points to nonexistent path {path} in node {node}")]
     UnknownNodePath { node: String, path: String },
     #[error("cycle detected involving node: {0}")]
@@ -17,6 +19,8 @@ pub enum CompileError {
     UnknownTool(ToolRef),
     #[error("input field `{field}` missing for tool {tool:?}")]
     MissingInput { tool: ToolRef, field: String },
+    #[error("input field `{field}` is not declared for tool {tool:?}")]
+    UnknownInputField { tool: ToolRef, field: String },
     #[error("input field `{field}` has type {got}, expected {expected} for tool {tool:?}")]
     InputTypeMismatch {
         tool: ToolRef,

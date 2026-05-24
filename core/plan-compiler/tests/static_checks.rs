@@ -33,6 +33,38 @@ fn make_catalog() -> StaticToolCatalog {
                 version: "0.1.0".into(),
             },
         ),
+        (
+            ToolRef::from("json.string_array_identity"),
+            ToolSchema {
+                input: json!({"type": "object", "properties": {"items": {"type": "array", "items": {"type": "string"}}}, "required": ["items"]}),
+                output: json!({"type": "object", "properties": {"items": {"type": "array", "items": {"type": "string"}}}, "required": ["items"]}),
+                pure: true,
+                version: "0.1.0".into(),
+            },
+        ),
+        (
+            ToolRef::from("people.list"),
+            ToolSchema {
+                input: json!({"type": "object", "properties": {}, "required": []}),
+                output: json!({
+                    "type": "object",
+                    "properties": {
+                        "people": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {"type": "string"}
+                                }
+                            }
+                        }
+                    },
+                    "required": ["people"]
+                }),
+                pure: true,
+                version: "0.1.0".into(),
+            },
+        ),
     ])
 }
 
@@ -215,7 +247,7 @@ fn local_outside_map_in_plan_output_errors() {
 }
 
 #[test]
-fn local_inside_map_resolves_to_any_v1() {
+fn local_inside_map_resolves_to_element_schema() {
     let cat = make_catalog();
     let plan = p(json!({
         "version": "1.0",
@@ -231,7 +263,7 @@ fn local_inside_map_resolves_to_any_v1() {
             },
             {
                 "id": "wrap",
-                "tool": "json.identity",
+                "tool": "json.string_array_identity",
                 "inputs": {
                     "items": {
                         "map": {
@@ -261,4 +293,173 @@ fn local_inside_map_resolves_to_any_v1() {
         }
     }));
     assert_eq!(compile(&plan, &cat).map(|_| ()), Ok(()));
+}
+
+#[test]
+fn local_with_invalid_path_in_element_type_errors() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "list",
+                "tool": "people.list",
+                "inputs": {}
+            },
+            {
+                "id": "wrap",
+                "tool": "json.identity",
+                "inputs": {
+                    "items": {
+                        "map": {
+                            "over": {
+                                "ref": {
+                                    "node": "list",
+                                    "path": "$.people"
+                                }
+                            },
+                            "as": "person",
+                            "do": {
+                                "local": {
+                                    "name": "person",
+                                    "path": "$.nonexistent"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ],
+        "output": {"lit": null}
+    }));
+
+    assert_eq!(
+        compile(&plan, &cat),
+        Err(CompileError::UnknownLocalPath {
+            name: "person".into(),
+            path: "$.nonexistent".into()
+        })
+    );
+}
+
+#[test]
+fn when_then_else_type_mismatch_errors() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "r",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {
+                        "when": {
+                            "cond": {"lit": true},
+                            "then": {"lit": "x"},
+                            "else": {"lit": 1}
+                        }
+                    }
+                }
+            }
+        ],
+        "output": {"lit": null}
+    }));
+
+    assert_eq!(
+        check_plan_types(&plan, &cat),
+        Err(CompileError::CoalesceTypeMismatch {
+            expected: "string".into(),
+            found: "number".into()
+        })
+    );
+}
+
+#[test]
+fn when_without_else_returns_then_type() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "r",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {
+                        "when": {
+                            "cond": {"lit": true},
+                            "then": {"lit": "x"}
+                        }
+                    }
+                }
+            }
+        ],
+        "output": {"lit": null}
+    }));
+
+    assert_eq!(check_plan_types(&plan, &cat), Ok(()));
+}
+
+#[test]
+fn when_with_else_resolves_to_common_type() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "source",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {"lit": "source.txt"}
+                }
+            },
+            {
+                "id": "r",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {
+                        "when": {
+                            "cond": {"lit": false},
+                            "then": {"lit": "fallback.txt"},
+                            "else": {
+                                "ref": {
+                                    "node": "source",
+                                    "path": "$.content"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ],
+        "output": {"lit": null}
+    }));
+
+    assert_eq!(check_plan_types(&plan, &cat), Ok(()));
+}
+
+#[test]
+fn unknown_input_field_rejected() {
+    let cat = make_catalog();
+    let plan = p(json!({
+        "version": "1.0",
+        "nodes": [
+            {
+                "id": "r",
+                "tool": "fs.read",
+                "inputs": {
+                    "path": {"lit": "x"},
+                    "mode": {"lit": "text"}
+                }
+            }
+        ],
+        "output": {"lit": null}
+    }));
+
+    assert_eq!(
+        check_plan_types(&plan, &cat),
+        Err(CompileError::UnknownInputField {
+            tool: ToolRef::from("fs.read"),
+            field: "mode".into()
+        })
+    );
 }
