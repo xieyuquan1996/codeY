@@ -5,6 +5,7 @@ members = [
     "core/plan-compiler",
     "core/runtime",
     "core/agent",
+    "core/mcp-bridge",
 ]
 
 [workspace.package]
@@ -23,7 +24,7 @@ jsonpath_lib = "0.3"
 proptest = "1"
 pretty_assertions = "1"
 indexmap = { version = "2", features = ["serde"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "io-util", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "io-util", "process", "sync"] }
 async-trait = "0.1"
 blake3 = "1"
 serde_jcs = "0.1"
