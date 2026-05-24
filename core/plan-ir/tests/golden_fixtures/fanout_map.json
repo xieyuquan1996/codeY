@@ -1,18 +1,43 @@
 {
   "version": "1.0",
   "nodes": [
-    { "id": "list", "tool": "fs.glob",
-      "inputs": { "pattern": { "lit": "src/**/*.rs" } } },
-    { "id": "sizes", "tool": "text.collect",
+    {
+      "id": "list",
+      "tool": "fs.glob",
+      "inputs": {
+        "pattern": {
+          "lit": "src/**/*.rs"
+        }
+      }
+    },
+    {
+      "id": "wrap",
+      "tool": "json.identity",
       "inputs": {
         "items": {
           "map": {
-            "over": { "ref": { "node": "list", "path": "$.paths" } },
+            "over": {
+              "ref": {
+                "node": "list",
+                "path": "$.paths"
+              }
+            },
             "as": "p",
-            "do": { "ref": { "node": "$p", "path": "$" } }
+            "do": {
+              "local": {
+                "name": "p",
+                "path": "$"
+              }
+            }
           }
         }
-      } }
+      }
+    }
   ],
-  "output": { "ref": { "node": "sizes", "path": "$.items" } }
+  "output": {
+    "ref": {
+      "node": "wrap",
+      "path": "$.items"
+    }
+  }
 }
