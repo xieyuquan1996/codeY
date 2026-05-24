@@ -78,6 +78,15 @@ impl Tool for FsWrite {
             .ok_or_else(|| ToolError::InvalidInput("path must include a file name".into()))?;
         let allowed_path = parent.join(file_name);
 
+        if let Ok(meta) = tokio::fs::symlink_metadata(&allowed_path).await {
+            if meta.file_type().is_symlink() {
+                return Err(ToolError::PathNotAllowed(format!(
+                    "refusing to follow symlink: {}",
+                    allowed_path.display()
+                )));
+            }
+        }
+
         tokio::fs::write(&allowed_path, content).await?;
         Ok(json!({ "bytes": content.len() }))
     }

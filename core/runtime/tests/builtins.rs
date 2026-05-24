@@ -37,6 +37,25 @@ async fn fs_write_writes_allowed_file() {
     assert_eq!(std::fs::read_to_string(path).unwrap(), "hello");
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn fs_write_rejects_symlink_leaf_outside_allowlist() {
+    let allowed = tempdir().unwrap();
+    let outside = tempdir().unwrap();
+    let outside_file = outside.path().join("secret.txt");
+    std::fs::write(&outside_file, "secret").unwrap();
+    let symlink = allowed.path().join("link.txt");
+    std::os::unix::fs::symlink(&outside_file, &symlink).unwrap();
+    let tool = FsWrite::new(Arc::new(vec![allowed.path().to_path_buf()]));
+
+    let err = tool
+        .invoke(&json!({ "path": symlink.display().to_string(), "content": "overwrite" }))
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, ToolError::PathNotAllowed(_)));
+}
+
 #[tokio::test]
 async fn fs_read_rejects_path_outside_allowlist() {
     let allowed = tempdir().unwrap();
