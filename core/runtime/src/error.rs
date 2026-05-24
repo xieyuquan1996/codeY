@@ -42,8 +42,12 @@ pub enum ExecError {
         expected: String,
         found: String,
     },
-    #[error("retries exhausted for node {node} after {tries} tries")]
-    RetriesExhausted { node: String, tries: u32 },
+    #[error("retries exhausted for node {node} after {tries} tries: {source}")]
+    RetriesExhausted {
+        node: String,
+        tries: u32,
+        source: ToolError,
+    },
     #[error("unsupported error policy for node {node}: {policy}")]
     UnsupportedErrorPolicy { node: String, policy: String },
     #[error("executor task failed: {0}")]

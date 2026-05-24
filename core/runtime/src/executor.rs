@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::thread;
 use std::time::Instant;
 
 use codey_plan_compiler::CompiledPlan;
 use codey_plan_ir::{CachePolicy, ErrorPolicy, Node};
 use serde_json::{Map, Value as JsonValue};
+use tokio::task::JoinSet;
 
 use crate::cache::{Cache, CacheEntry, cache_key};
 use crate::config::RuntimeConfig;
@@ -15,8 +15,8 @@ use crate::tool::{Tool, ToolRegistry};
 
 pub async fn execute(
     compiled: &CompiledPlan,
-    registry: &ToolRegistry,
-    cache: &dyn Cache,
+    registry: Arc<ToolRegistry>,
+    cache: Arc<dyn Cache + Send + Sync>,
     _cfg: &RuntimeConfig,
 ) -> Result<JsonValue, ExecError> {
     let nodes: HashMap<String, Node> = compiled
@@ -29,31 +29,22 @@ pub async fn execute(
     let mut node_outputs = HashMap::new();
 
     for level in &compiled.levels {
-        let handle = tokio::runtime::Handle::current();
-        let level_results = thread::scope(|scope| {
-            let mut handles = Vec::with_capacity(level.len());
-            for node_id in level {
-                let node = nodes
-                    .get(node_id)
-                    .cloned()
-                    .ok_or_else(|| ExecError::UnknownNode(node_id.clone()))?;
-                let handle = handle.clone();
-                let visible_outputs = node_outputs.clone();
-                handles.push(scope.spawn(move || {
-                    handle.block_on(execute_node(node, registry, cache, visible_outputs))
-                }));
-            }
+        let mut set = JoinSet::new();
+        for node_id in level {
+            let node = nodes
+                .get(node_id)
+                .cloned()
+                .ok_or_else(|| ExecError::UnknownNode(node_id.clone()))?;
+            let registry = registry.clone();
+            let cache = cache.clone();
+            let visible_outputs = node_outputs.clone();
+            set.spawn(async move { execute_node(node, registry, cache, visible_outputs).await });
+        }
 
-            let mut results = Vec::with_capacity(handles.len());
-            for handle in handles {
-                results.push(
-                    handle
-                        .join()
-                        .map_err(|_| ExecError::Join("executor worker panicked".into()))??,
-                );
-            }
-            Ok::<Vec<(String, JsonValue)>, ExecError>(results)
-        })?;
+        let mut level_results = Vec::with_capacity(level.len());
+        while let Some(res) = set.join_next().await {
+            level_results.push(res.map_err(|source| ExecError::Join(source.to_string()))??);
+        }
 
         for (node_id, output) in level_results {
             node_outputs.insert(node_id, output);
@@ -70,8 +61,8 @@ pub async fn execute(
 
 async fn execute_node(
     node: Node,
-    registry: &ToolRegistry,
-    cache: &dyn Cache,
+    registry: Arc<ToolRegistry>,
+    cache: Arc<dyn Cache + Send + Sync>,
     node_outputs: HashMap<String, JsonValue>,
 ) -> Result<(String, JsonValue), ExecError> {
     let inputs = eval_inputs(&node, &node_outputs)?;
@@ -142,19 +133,21 @@ async fn invoke_with_policy(
             }),
         ErrorPolicy::Retry { times } => {
             let tries = 1 + *times;
-            for attempt in 1..=tries {
-                match tool.invoke(inputs).await {
+            let mut last_error = match tool.invoke(inputs).await {
+                Ok(output) => return Ok(output),
+                Err(source) => source,
+            };
+            for _ in 1..tries {
+                last_error = match tool.invoke(inputs).await {
                     Ok(output) => return Ok(output),
-                    Err(_) if attempt < tries => {}
-                    Err(_) => {
-                        return Err(ExecError::RetriesExhausted {
-                            node: node_id.to_string(),
-                            tries,
-                        });
-                    }
-                }
+                    Err(source) => source,
+                };
             }
-            unreachable!("retry loop always returns")
+            Err(ExecError::RetriesExhausted {
+                node: node_id.to_string(),
+                tries,
+                source: last_error,
+            })
         }
         ErrorPolicy::Skip => Err(ExecError::UnsupportedErrorPolicy {
             node: node_id.to_string(),

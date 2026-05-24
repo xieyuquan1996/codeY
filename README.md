@@ -26,8 +26,9 @@ let mut registry = ToolRegistry::new();
 register_builtins(&mut registry, allowed_roots.clone());
 
 let compiled = compile(&plan, &registry)?;
-let cache = InMemoryCache::new();
-let output = execute(&compiled, &registry, &cache, &RuntimeConfig { allowed_roots }).await?;
+let registry = Arc::new(registry);
+let cache = Arc::new(InMemoryCache::new());
+let output = execute(&compiled, registry, cache, &RuntimeConfig { allowed_roots }).await?;
 # let _ = output;
 # Ok(())
 # }

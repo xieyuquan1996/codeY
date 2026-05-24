@@ -55,8 +55,9 @@ async fn hello_world_reads_two_files_and_concats_contents() {
     std::fs::write(&package, r#"{"name":"x"}"#).unwrap();
     let (registry, cfg) = registry_and_cfg(dir.path().to_path_buf());
     let compiled = compile(&hello_world_plan(readme, package), &registry).unwrap();
-    let cache = InMemoryCache::new();
-    let output = execute(&compiled, &registry, &cache, &cfg).await.unwrap();
+    let registry = Arc::new(registry);
+    let cache = Arc::new(InMemoryCache::new());
+    let output = execute(&compiled, registry, cache, &cfg).await.unwrap();
 
     assert_eq!(output, json!(r#"hello{"name":"x"}"#));
 }
@@ -70,12 +71,15 @@ async fn second_run_hits_cache_without_putting_entries() {
     std::fs::write(&package, r#"{"name":"x"}"#).unwrap();
     let (registry, cfg) = registry_and_cfg(dir.path().to_path_buf());
     let compiled = compile(&hello_world_plan(readme, package), &registry).unwrap();
+    let registry = Arc::new(registry);
     let base = Arc::new(InMemoryCache::new());
 
-    execute(&compiled, &registry, &*base, &cfg).await.unwrap();
+    execute(&compiled, registry.clone(), base.clone(), &cfg)
+        .await
+        .unwrap();
 
-    let counting = CountingCache::new(base);
-    execute(&compiled, &registry, &counting, &cfg)
+    let counting = Arc::new(CountingCache::new(base));
+    execute(&compiled, registry, counting.clone(), &cfg)
         .await
         .unwrap();
 
@@ -100,10 +104,9 @@ async fn path_allowlist_rejects_outside_file() {
     }))
     .unwrap();
     let compiled = compile(&plan, &registry).unwrap();
-    let cache = InMemoryCache::new();
-    let err = execute(&compiled, &registry, &cache, &cfg)
-        .await
-        .unwrap_err();
+    let registry = Arc::new(registry);
+    let cache = Arc::new(InMemoryCache::new());
+    let err = execute(&compiled, registry, cache, &cfg).await.unwrap_err();
 
     assert!(matches!(
         err,

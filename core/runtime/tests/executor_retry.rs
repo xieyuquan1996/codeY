@@ -85,10 +85,10 @@ async fn retry_policy_succeeds_after_transient_failure() {
     let mut registry = ToolRegistry::new();
     registry.register(Arc::new(FlakyTool::new(1)));
     let compiled = compile(&plan(json!({ "kind": "retry", "times": 1 })), &registry).unwrap();
+    let registry = Arc::new(registry);
+    let cache = Arc::new(InMemoryCache::new());
 
-    let output = execute(&compiled, &registry, &InMemoryCache::new(), &cfg())
-        .await
-        .unwrap();
+    let output = execute(&compiled, registry, cache, &cfg()).await.unwrap();
 
     assert_eq!(output, json!(true));
 }
@@ -98,14 +98,20 @@ async fn retry_policy_reports_retries_exhausted() {
     let mut registry = ToolRegistry::new();
     registry.register(Arc::new(FlakyTool::new(99)));
     let compiled = compile(&plan(json!({ "kind": "retry", "times": 2 })), &registry).unwrap();
+    let registry = Arc::new(registry);
+    let cache = Arc::new(InMemoryCache::new());
 
-    let err = execute(&compiled, &registry, &InMemoryCache::new(), &cfg())
+    let err = execute(&compiled, registry, cache, &cfg())
         .await
         .unwrap_err();
 
     assert!(matches!(
         err,
-        ExecError::RetriesExhausted { node, tries } if node == "flaky" && tries == 3
+        ExecError::RetriesExhausted {
+            node,
+            tries,
+            source: ToolError::Other(message),
+        } if node == "flaky" && tries == 3 && message == "not yet"
     ));
 }
 
@@ -114,8 +120,10 @@ async fn skip_policy_is_explicitly_unsupported() {
     let mut registry = ToolRegistry::new();
     registry.register(Arc::new(FlakyTool::new(0)));
     let compiled = compile(&plan(json!({ "kind": "skip" })), &registry).unwrap();
+    let registry = Arc::new(registry);
+    let cache = Arc::new(InMemoryCache::new());
 
-    let err = execute(&compiled, &registry, &InMemoryCache::new(), &cfg())
+    let err = execute(&compiled, registry, cache, &cfg())
         .await
         .unwrap_err();
 

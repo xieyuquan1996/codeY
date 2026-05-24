@@ -31,8 +31,9 @@ async fn executor_runs_single_text_concat_node() {
         allowed_roots: Arc::new(vec![]),
     };
 
-    let cache = InMemoryCache::new();
-    let output = execute(&compiled, &registry, &cache, &cfg).await.unwrap();
+    let registry = Arc::new(registry);
+    let cache = Arc::new(InMemoryCache::new());
+    let output = execute(&compiled, registry, cache, &cfg).await.unwrap();
 
     assert_eq!(output, json!("hello world"));
 }
