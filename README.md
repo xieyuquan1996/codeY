@@ -15,6 +15,14 @@ cargo install --path shells/cli
 ANTHROPIC_API_KEY=... codey run "summarize README"
 ```
 
+`ANTHROPIC_BASE_URL` is honored if set (defaults to `https://api.anthropic.com`); useful for a local proxy or compatible reverse-engineered endpoint:
+
+```
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8000
+export ANTHROPIC_API_KEY=my-super-secret-password-123
+codey run "ping"
+```
+
 By default, `codey run` uses the current directory as the workspace, stores SQLite cache data at `.codey/cache.db`, writes rollout JSONL files under `.codey/rollouts/`, and looks for config at `./.codey/config.toml` then `~/.codey/config.toml`.
 
 Example `.codey/config.toml`:
