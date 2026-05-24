@@ -16,10 +16,18 @@ pub struct WhenBranch {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MapBranch {
+    pub over: Box<Binding>,
+    pub r#as: String,
+    pub r#do: Box<Binding>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Binding {
     Lit { lit: JsonValue },
     Ref { r#ref: RefTarget },
     Coalesce { coalesce: Vec<Binding> },
     When { when: WhenBranch },
+    Map { map: MapBranch },
 }
