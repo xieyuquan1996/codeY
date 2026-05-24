@@ -15,6 +15,24 @@ fn cat() -> StaticToolCatalog {
             },
         ),
         (
+            ToolRef::from("fs.glob"),
+            ToolSchema {
+                input: json!({"type":"object","properties":{"pattern":{"type":"string"}},"required":["pattern"]}),
+                output: json!({"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"}}},"required":["paths"]}),
+                pure: true,
+                version: "0.1.0".into(),
+            },
+        ),
+        (
+            ToolRef::from("json.identity"),
+            ToolSchema {
+                input: json!({"type":"object","properties":{"items":{"type":"array"}},"required":["items"]}),
+                output: json!({"type":"object","properties":{"items":{"type":"array"}},"required":["items"]}),
+                pure: true,
+                version: "0.1.0".into(),
+            },
+        ),
+        (
             ToolRef::from("text.concat"),
             ToolSchema {
                 input: json!({"type": "object", "properties": {"first": {"type": "string"}, "second": {"type": "string"}}, "required": ["first", "second"]}),
@@ -33,6 +51,17 @@ fn golden_readme_blob() {
     let compiled = compile(&plan, &cat()).unwrap();
     let expected: Value =
         serde_json::from_str(include_str!("golden_fixtures/readme_blob.expected.json")).unwrap();
+    let got = json!({ "levels": compiled.levels });
+    assert_eq!(got, expected);
+}
+
+#[test]
+fn golden_fanout_map() {
+    let raw = include_str!("../../plan-ir/tests/golden_fixtures/fanout_map.json");
+    let plan: Plan = serde_json::from_str(raw).unwrap();
+    let compiled = compile(&plan, &cat()).unwrap();
+    let expected: Value =
+        serde_json::from_str(include_str!("golden_fixtures/fanout_map.expected.json")).unwrap();
     let got = json!({ "levels": compiled.levels });
     assert_eq!(got, expected);
 }
